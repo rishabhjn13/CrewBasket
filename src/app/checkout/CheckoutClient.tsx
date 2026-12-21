@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } fro
 import Link from 'next/link';
 import styles from './CheckoutPage.module.css';
 import Navbar from '@/components/layout/Navbar';
-import { parsePrice, useCartStore } from '@/store/useCartStore';
+import { parsePrice, useBasketStore } from '@/store/useBasketStore';
 import { useAddressStore, selectDefaultAddress } from '@/store/useAddressStore';
 import type { AddressType } from '@/types/address';
 import { IconBag, IconCheck, IconArrowLeft, IconPlus, IconLock } from '@/components/ui/CheckoutIcons';
@@ -18,10 +18,10 @@ import { CheckoutStepper } from './CheckoutStepper';
 const subscribe = () => () => { };
 
 const CheckoutClient = () => {
-    /* Cart (same store as the sidebar) */
-    const items = useCartStore((s) => s.items);
-    const removeItem = useCartStore((s) => s.removeItem);
-    const total = useCartStore((s) => s.total);
+    /* Basket (same store as the sidebar) */
+    const items = useBasketStore((s) => s.items);
+    const removeItem = useBasketStore((s) => s.removeItem);
+    const total = useBasketStore((s) => s.total);
 
     /* Saved addresses (Firestore: user_addresses/{uid}, synced by initAddressSync) */
     const addresses = useAddressStore((s) => s.addresses);
@@ -30,7 +30,7 @@ const CheckoutClient = () => {
     const addAddress = useAddressStore((s) => s.addAddress);
     const defaultAddress = useAddressStore(selectDefaultAddress);
 
-    /* Avoid an "empty cart" flash while the persisted store rehydrates */
+    /* Avoid an "empty basket" flash while the persisted store rehydrates */
     const mounted = useSyncExternalStore(subscribe, () => true, () => false);
 
     const [step, setStep] = useState<Step>(1);
@@ -247,8 +247,8 @@ const CheckoutClient = () => {
                         <section className={styles.card}>
                             <div className={styles.emptyState}>
                                 <div className={styles.emptyIcon}><IconBag size={30} /></div>
-                                <h1 className={styles.emptyTitle}>Your cart is empty</h1>
-                                <p className={styles.emptyText}>Add a few items to your cart to check out.</p>
+                                <h1 className={styles.emptyTitle}>Your basket is empty</h1>
+                                <p className={styles.emptyText}>Add a few items to your basket to check out.</p>
                                 <Link href="/search" className={styles.primaryBtn}>Browse Products</Link>
                             </div>
                         </section>

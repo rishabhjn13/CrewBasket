@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import styles from './SecurityPage.module.css';
 import Navbar from '@/components/layout/Navbar'
-import { changePassword } from '@/services/auth';
+import { changePassword } from '@/services/firebase/auth';
 
 type TwoFAMethod = 'authenticator' | 'sms' | 'email';
 type DeviceKind = 'laptop' | 'phone' | 'desktop';

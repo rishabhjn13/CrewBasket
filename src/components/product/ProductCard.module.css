@@ -54,7 +54,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 56px;
+    /* font-size: 56px; */
     opacity: 0.55;
 }
 
@@ -235,7 +235,14 @@
     overflow: hidden;
 }
 
-/* ── Footer: price + CTA ─────────────────────── */
+.basketFeedback {
+    margin: 4px 0 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--c-brand-dark, #007a57);
+}
+
+/* ── Footer: price + CTA + Hamburger ─────────── */
 .footer {
     display: flex;
     align-items: center;
@@ -246,10 +253,21 @@
     border-top: 1px solid var(--c-border, rgba(0, 0, 0, 0.08));
 }
 
+.priceBlock {
+    min-width: 0;
+}
+
 .priceRow {
     display: flex;
     align-items: baseline;
-    gap: 6px;
+}
+
+.mrpBlock {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    margin-top: 2px;
 }
 
 .price {
@@ -263,14 +281,23 @@
 
 .mrp {
     font-size: 13px;
+    line-height: 16px;
     color: #b0b0a8;
     text-decoration: line-through;
 }
 
 .save {
     font-size: 11px;
+    line-height: 14px;
     font-weight: 600;
     color: var(--c-brand, #006c4b);
+}
+
+.actionsGroup {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
 }
 
 /* ── ADD button ──────────────────────────────── */
@@ -278,13 +305,13 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 8px 20px;
+    padding: 8px 16px;
     border-radius: 999px;
     background: transparent;
     border: 1.5px solid var(--c-brand, #00a877);
     color: var(--c-brand, #00a877);
     font-family: var(--font-body, inherit);
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 600;
     line-height: 20px;
     cursor: pointer;
@@ -303,7 +330,10 @@
 }
 
 .addBtn:focus-visible,
-.wishBtn:focus-visible {
+.wishBtn:focus-visible,
+.hamburgerBtn:focus-visible,
+.menuOption:focus-visible,
+.basketChoiceBtn:focus-visible {
     outline: 2px solid var(--c-brand, #00a877);
     outline-offset: 2px;
 }
@@ -320,13 +350,161 @@
     line-height: 1;
 }
 
+/* ── Hamburger button & adjacent dropdown ────── */
+.menuWrap {
+    position: relative;
+}
+
+.hamburgerBtn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1.5px solid var(--c-border, rgba(0, 0, 0, 0.12));
+    background: var(--c-surface, #ffffff);
+    color: var(--c-text, #1c1c1a);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.hamburgerBtn:hover {
+    border-color: var(--c-brand, #00a877);
+    color: var(--c-brand, #00a877);
+    background: var(--c-brand-light, rgba(0, 168, 119, 0.08));
+}
+
+.hamburgerLines {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    width: 14px;
+}
+
+.hamburgerLines span {
+    display: block;
+    height: 1.8px;
+    width: 100%;
+    border-radius: 2px;
+    background: currentColor;
+}
+
+.menuDropdown {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    right: 0;
+    z-index: 25;
+    min-width: 164px;
+    padding: 6px;
+    border-radius: 12px;
+    background: var(--c-surface, #ffffff);
+    border: 1px solid var(--c-border, rgba(0, 0, 0, 0.1));
+    box-shadow: var(--shadow-float, 0 8px 28px rgba(0, 0, 0, 0.14));
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.menuOption {
+    width: 100%;
+    padding: 8px 12px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--c-text, #1c1c1a);
+    font-family: var(--font-body, inherit);
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    text-align: left;
+}
+
+.menuOption:hover {
+    background: var(--c-brand-light, rgba(0, 168, 119, 0.1));
+    color: var(--c-brand-dark, #007a57);
+}
+
+.adjacentBasketsMenu {
+    position: absolute;
+    bottom: 0;
+    right: calc(100% + 6px);
+    z-index: 30;
+    min-width: 185px;
+    max-height: 220px;
+    overflow-y: auto;
+    padding: 6px;
+    border-radius: 12px;
+    background: var(--c-surface, #ffffff);
+    border: 1px solid var(--c-border, rgba(0, 0, 0, 0.12));
+    box-shadow: var(--shadow-float, 0 10px 30px rgba(0, 0, 0, 0.16));
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.basketChoiceBtn {
+    width: 100%;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--c-text, #1c1c1a);
+    font-family: var(--font-body, inherit);
+    font-size: 12.5px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.basketChoiceBtn:hover:not(:disabled) {
+    background: var(--c-brand-light, rgba(0, 168, 119, 0.1));
+    color: var(--c-brand-dark, #007a57);
+}
+
+.basketChoiceBtn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.basketChoiceName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.basketChoiceMeta {
+    font-size: 11px;
+    color: var(--c-muted, #6b6b66);
+    flex-shrink: 0;
+}
+
+.emptyBasketsMsg {
+    margin: 0;
+    padding: 8px 10px;
+    font-size: 12px;
+    color: var(--c-muted, #6b6b66);
+}
+
 @media (max-width: 480px) {
     .card {
         padding: 12px;
     }
 
     .addBtn {
-        padding: 7px 16px;
-        font-size: 14px;
+        padding: 7px 14px;
+        font-size: 13px;
+    }
+
+    .adjacentBasketsMenu {
+        bottom: calc(100% + 6px);
+        right: 0;
     }
 }

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CartItem } from "@/types/cart";
+import type { BasketItem } from "@/types/basket";
 
 const { docMock, getDocMock, setDocMock } = vi.hoisted(() => ({
-  docMock: vi.fn(() => "mock-cart-doc-ref"),
+  docMock: vi.fn(() => "mock-basket-doc-ref"),
   getDocMock: vi.fn(),
   setDocMock: vi.fn(),
 }));
@@ -17,13 +17,13 @@ vi.mock("@/services/firebase/firebase", () => ({
   db: {},
 }));
 
-import { fetchUserCart, saveUserCart } from "./cart";
+import { fetchUserBasket, saveUserBasket } from "./basket";
 
 const sampleItems = [
   { product_id: "p-1", quantity: 2 },
-] as unknown as CartItem[];
+] as unknown as BasketItem[];
 
-describe("cart service", () => {
+describe("basket service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getDocMock.mockReset();
@@ -31,7 +31,7 @@ describe("cart service", () => {
   });
 
   it("returns [] immediately when userId is empty", async () => {
-    await expect(fetchUserCart("")).resolves.toEqual([]);
+    await expect(fetchUserBasket("")).resolves.toEqual([]);
     expect(docMock).not.toHaveBeenCalled();
     expect(getDocMock).not.toHaveBeenCalled();
   });
@@ -41,39 +41,39 @@ describe("cart service", () => {
       exists: () => true,
       data: () => ({ items: sampleItems }),
     });
-    await expect(fetchUserCart("user-1")).resolves.toEqual(sampleItems);
+    await expect(fetchUserBasket("user-1")).resolves.toEqual(sampleItems);
 
     getDocMock.mockResolvedValueOnce({
       exists: () => true,
       data: () => ({}),
     });
-    await expect(fetchUserCart("user-1")).resolves.toEqual([]);
+    await expect(fetchUserBasket("user-1")).resolves.toEqual([]);
 
     getDocMock.mockResolvedValueOnce({
       exists: () => false,
       data: () => undefined,
     });
-    await expect(fetchUserCart("user-1")).resolves.toEqual([]);
+    await expect(fetchUserBasket("user-1")).resolves.toEqual([]);
   });
 
   it("returns [] without throwing when fetch fails", async () => {
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     getDocMock.mockRejectedValueOnce(new Error("read failed"));
 
-    await expect(fetchUserCart("user-1")).resolves.toEqual([]);
+    await expect(fetchUserBasket("user-1")).resolves.toEqual([]);
     errSpy.mockRestore();
   });
 
   it("skips saving when userId is empty and merges items with updatedAt otherwise", async () => {
-    await saveUserCart("", sampleItems);
+    await saveUserBasket("", sampleItems);
     expect(setDocMock).not.toHaveBeenCalled();
 
     setDocMock.mockResolvedValueOnce(undefined);
-    await saveUserCart("user-1", sampleItems);
+    await saveUserBasket("user-1", sampleItems);
 
-    expect(docMock).toHaveBeenCalledWith({}, "user_carts", "user-1");
+    expect(docMock).toHaveBeenCalledWith({}, "user_baskets", "user-1");
     expect(setDocMock).toHaveBeenCalledWith(
-      "mock-cart-doc-ref",
+      "mock-basket-doc-ref",
       expect.objectContaining({
         items: sampleItems,
         updatedAt: expect.any(String),
@@ -82,11 +82,13 @@ describe("cart service", () => {
     );
   });
 
-  it("swallows errors when saving cart fails", async () => {
+  it("swallows errors when saving basket fails", async () => {
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     setDocMock.mockRejectedValueOnce(new Error("write failed"));
 
-    await expect(saveUserCart("user-1", sampleItems)).resolves.toBeUndefined();
+    await expect(
+      saveUserBasket("user-1", sampleItems),
+    ).resolves.toBeUndefined();
     errSpy.mockRestore();
   });
 });

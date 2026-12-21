@@ -23,7 +23,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/useAuthStore';
-import { logout } from '@/services/auth';
+import { logout } from '@/services/aws/auth';
 import styles from './Dashboard.module.css';
 import Navbar from '@/components/layout/Navbar';
 
@@ -101,9 +101,9 @@ const quickActions: QuickAction[] = [
 ];
 
 const stats: Stat[] = [
-    { value: '12', label: 'Orders Delivered', Icon: PackageCheck, tone: 'green' },
-    { value: '98%', label: 'On-time Rate', Icon: Timer, tone: 'blue' },
-    { value: '₹2,840', label: 'Saved this month', Icon: PiggyBank, tone: 'orange' },
+    { value: '0', label: 'Orders Delivered', Icon: PackageCheck, tone: 'green' },
+    { value: '0%', label: 'On-time Rate', Icon: Timer, tone: 'blue' },
+    { value: '₹0', label: 'Saved this month', Icon: PiggyBank, tone: 'orange' },
 ];
 
 const getGreeting = (hour: number): { label: string; Icon: LucideIcon } => {
@@ -150,7 +150,7 @@ const DashboardContent = () => {
             });
             await logout();
 
-            window.location.href = '/auth/login';
+            window.location.href = '/';
         } catch (err) {
             console.error('Logout failed', err);
             setIsLoggingOut(false);

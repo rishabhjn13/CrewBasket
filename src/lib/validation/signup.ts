@@ -57,15 +57,18 @@ const validators: Record<SignupFieldName, FieldValidator> = {
     return "";
   },
 
-  password: (raw) => {
+  password: (raw: string) => {
     // Not trimmed: spaces are valid password characters
     if (!raw) return "Please create a password.";
     if (raw.length < LIMITS.passwordMin)
       return `Password must be at least ${LIMITS.passwordMin} characters.`;
     if (raw.length > LIMITS.passwordMax)
       return `Password must be ${LIMITS.passwordMax} characters or fewer.`;
-    if (!/[A-Za-z]/.test(raw) || !/\d/.test(raw)) {
-      return "Password must include at least one letter and one number.";
+    if (!/[A-Z]/.test(raw)) {
+      return "Password must include at least one uppercase letter.";
+    }
+    if (!/[a-z]/.test(raw) || !/\d/.test(raw)) {
+      return "Password must include at least one lowercase letter and one number.";
     }
     return "";
   },

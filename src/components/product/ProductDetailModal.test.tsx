@@ -2,7 +2,7 @@
 import React from "react";
 import { act, cleanup, fireEvent, render, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ProductSchema } from "@/types/cart";
+import type { ProductSchema } from "@/types/basket";
 import ProductDetailModal from "./ProductDetailModal";
 
 const { mockAddItem, mockToastSuccess, mockToastError } = vi.hoisted(() => ({
@@ -11,8 +11,8 @@ const { mockAddItem, mockToastSuccess, mockToastError } = vi.hoisted(() => ({
     mockToastError: vi.fn(),
 }));
 
-vi.mock("@/store/useCartStore", () => ({
-    useCartStore: () => ({
+vi.mock("@/store/useBasketStore", () => ({
+    useBasketStore: () => ({
         addItem: mockAddItem,
     }),
 }));
@@ -110,7 +110,7 @@ describe("ProductDetailModal", () => {
         expect(view.getByText("Great packaging")).toBeInTheDocument();
     });
 
-    it("updates quantity with stepper bounds and adds selected quantity to cart", () => {
+    it("updates quantity with stepper bounds and adds selected quantity to basket", () => {
         vi.useFakeTimers();
         const { container } = render(
             <ProductDetailModal product={sampleProduct} onClose={vi.fn()} />,
@@ -130,18 +130,18 @@ describe("ProductDetailModal", () => {
         expect(view.getByText("Total ₹240")).toBeInTheDocument();
 
         const addBtn = view.getByRole("button", {
-            name: /add to cart • ₹240/i,
+            name: /add to basket • ₹240/i,
         });
         fireEvent.click(addBtn);
 
         expect(mockAddItem).toHaveBeenCalledTimes(3);
-        expect(mockToastSuccess).toHaveBeenCalledWith("3 × added to cart");
-        expect(addBtn).toHaveTextContent("✓ Added to cart");
+        expect(mockToastSuccess).toHaveBeenCalledWith("3 × added to basket");
+        expect(addBtn).toHaveTextContent("✓ Added to basket");
 
         act(() => {
             vi.advanceTimersByTime(1800);
         });
-        expect(addBtn).toHaveTextContent("Add to Cart • ₹240");
+        expect(addBtn).toHaveTextContent("Add to Basket • ₹240");
     });
 
     it("closes on close button, Escape key, and backdrop click, and restores body overflow", () => {
@@ -200,10 +200,10 @@ describe("ProductDetailModal", () => {
 
         // Related product quick-add & select
         fireEvent.click(
-            view.getByRole("button", { name: /add sweet italian basil to cart/i }),
+            view.getByRole("button", { name: /add sweet italian basil to basket/i }),
         );
         expect(mockAddItem).toHaveBeenCalledWith(relatedItem);
-        expect(mockToastSuccess).toHaveBeenCalledWith("Added to cart");
+        expect(mockToastSuccess).toHaveBeenCalledWith("Added to basket");
 
         fireEvent.click(
             view.getByRole("button", { name: /^sweet italian basil/i }),

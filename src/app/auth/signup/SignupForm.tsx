@@ -1,13 +1,37 @@
 'use client';
 
-import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { useRouter } from 'next/navigation';
-import heroImage from './speedygrocer-hero.jpg';
+import {
+    Apple,
+    ArrowRight,
+    Carrot,
+    Croissant,
+    Eye,
+    EyeOff,
+    Gift,
+    Leaf,
+    Loader2,
+    Lock,
+    Mail,
+    Milk,
+    Minus,
+    Package,
+    Phone,
+    Plus,
+    ShieldCheck,
+    ShoppingBasket,
+    Tag,
+    Timer,
+    User,
+    Zap,
+    type LucideIcon,
+} from 'lucide-react';
 import styles from '../login/page.module.css';
 import AuthHeader from '@/components/layout/AuthHeader';
-import { signUpWithEmail } from '@/services/auth';
+import { signUpWithEmail } from '@/services/aws/auth';
 import type {
     SignupFieldName,
     SignupFormErrors,
@@ -28,15 +52,61 @@ import { maskEmail } from '@/lib/format';
 const REDIRECT_AFTER_SIGNUP = '/';
 const REDIRECT_DELAY_MS = 350;
 
+const FEATURES: { Icon: LucideIcon; label: string; highlight?: boolean }[] = [
+    { Icon: Tag, label: 'Flat ₹100 off your first 3 orders', highlight: true },
+    { Icon: Timer, label: 'Delivered in 8-12 minutes' },
+    { Icon: Package, label: 'Wholesale prices on 5,000+ essentials' },
+    { Icon: Leaf, label: 'Quality checked, from farm to doorstep' },
+];
+
+const SHOWCASE_CHIPS: {
+    Icon: LucideIcon;
+    x: string;
+    y: string;
+    rot: string;
+    delay: string;
+}[] = [
+        { Icon: Apple, x: '8%', y: '8%', rot: '-10deg', delay: '0s' },
+        { Icon: Carrot, x: '82%', y: '6%', rot: '8deg', delay: '0.8s' },
+        { Icon: Milk, x: '8%', y: '88%', rot: '7deg', delay: '1.6s' },
+        { Icon: Croissant, x: '82%', y: '86%', rot: '-8deg', delay: '0.4s' },
+    ];
+
+function normalizeCognitoSignupError(error: unknown): string {
+    const raw =
+        typeof error === 'object' && error !== null
+            ? ('name' in error && typeof (error as { name?: unknown }).name === 'string' && (error as { name: string }).name !== 'Error'
+                ? (error as { name: string }).name
+                : 'code' in error && typeof (error as { code?: unknown }).code === 'string'
+                    ? (error as { code: string }).code
+                    : '')
+            : '';
+
+    switch (raw) {
+        case 'UsernameExistsException':
+            return 'auth/email-already-in-use';
+        case 'InvalidPasswordException':
+            return 'auth/weak-password';
+        case 'InvalidParameterException':
+            return 'auth/invalid-email';
+        case 'TooManyRequestsException':
+        case 'LimitExceededException':
+            return 'auth/too-many-requests';
+        default:
+            return getErrorCode(error);
+    }
+}
 export default function SignupForm() {
     const router = useRouter();
     const redirectTimerRef = useRef<number | null>(null);
+    const pendingFocusRef = useRef<string | null>(null);
 
     const [values, setValues] = useState<SignupFormValues>(EMPTY_SIGNUP_VALUES);
     const [errors, setErrors] = useState<SignupFormErrors>({});
     const [touched, setTouched] = useState<SignupFormTouched>({});
+    const [showPassword, setShowPassword] = useState(false);
     const [showReferral, setShowReferral] = useState(false);
-    const [whatsappConsent, setWhatsappConsent] = useState(true);
+    const [whatsappConsent, setWhatsappConsent] = useState(true); 
     const [isLoading, setIsLoading] = useState(false);
 
     useEffect(() => {
@@ -46,6 +116,14 @@ export default function SignupForm() {
             }
         };
     }, []);
+
+    // Inputs are disabled while loading, so focus requested by a failed request waits for them to re-enable
+    useEffect(() => {
+        if (!isLoading && pendingFocusRef.current) {
+            document.getElementById(pendingFocusRef.current)?.focus();
+            pendingFocusRef.current = null;
+        }
+    }, [isLoading]);
 
     const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
         const name = event.target.name as SignupFieldName;
@@ -75,37 +153,28 @@ export default function SignupForm() {
     };
 
     const toggleReferral = () => {
-        setShowReferral((visible) => {
-            const next = !visible;
-            if (!next) {
-                setValues((prev) => ({ ...prev, referralCode: '' }));
-                setErrors((prev) => ({ ...prev, referralCode: '' }));
-                setTouched((prev) => ({ ...prev, referralCode: false }));
-            }
-            return next;
-        });
+        const next = !showReferral;
+        setShowReferral(next);
+
+        if (!next) {
+            setValues((prev) => ({ ...prev, referralCode: '' }));
+            setErrors((prev) => ({ ...prev, referralCode: '' }));
+            setTouched((prev) => ({ ...prev, referralCode: false }));
+        }
     };
 
     const initiateRequest = async (payload: SignupPayload) => {
-        console.log('[Signup] Creating Firebase account for', maskEmail(payload.email));
+        console.log('[Signup] Creating Cognito account for', maskEmail(payload.email));
         try {
-            const credential = await signUpWithEmail(
-                payload.email,
-                payload.password,
-                payload.fullName,
-                {
-                    mobileNumber: payload.mobileNumber,
-                    referralCode: payload.referralCode,
-                    whatsappNotifications: payload.whatsappNotifications,
-                }
-            );
-            console.log('[Signup] Firebase account created, uid:', credential.user.uid);
-            // TODO: save mobileNumber, referralCode and whatsappNotifications (e.g. Firestore users/{uid}),
-            // Firebase Auth does not store them.
-            return credential;
+            const result = await signUpWithEmail({
+                ...payload,
+                mobileNumber: payload.mobileNumber ? `+91${payload.mobileNumber}` : null,
+            });
+            console.log('[Signup] Cognito account created, userId:', result.userId);
+            return result;
         } catch (error) {
-            const code = getErrorCode(error);
-            console.error('[Signup] Firebase signup failed:', code, error);
+            const code = normalizeCognitoSignupError(error);
+            console.error('[Signup] Cognito signup failed:', code, error);
             throw Object.assign(new Error(getAuthErrorMessage(code)), { code });
         }
     };
@@ -147,8 +216,20 @@ export default function SignupForm() {
         const toastId = toast.loading('Creating your account...');
 
         try {
-            await initiateRequest(payload);
+            const result = await initiateRequest(payload);
             console.log('[Signup] Signup succeeded for', maskEmail(payload.email));
+
+            if (!result.isSignUpComplete) {
+                toast.success('Verification code sent! Check your email.', {
+                    id: toastId,
+                    duration: 2000,
+                });
+                redirectTimerRef.current = window.setTimeout(() => {
+                    router.replace(`/auth/verify?email=${encodeURIComponent(payload.email)}`);
+                }, REDIRECT_DELAY_MS);
+                return;
+            }
+
             toast.success(`Account created! Welcome, ${payload.fullName.split(' ')[0]}.`, {
                 id: toastId,
                 duration: 2000,
@@ -162,7 +243,7 @@ export default function SignupForm() {
             console.error('[Signup] Signup request failed:', error);
             if (getErrorCode(error) === 'auth/email-already-in-use') {
                 setErrors((prev) => ({ ...prev, email: 'This email is already registered.' }));
-                document.getElementById('email')?.focus();
+                pendingFocusRef.current = 'email';
             }
             const message =
                 error instanceof Error && error.message
@@ -173,49 +254,77 @@ export default function SignupForm() {
         }
     };
 
-    const fieldBorder = (name: SignupFieldName) =>
-        touched[name] && errors[name] ? { borderColor: '#dc2626' } : undefined;
+    const fieldClass = (name: SignupFieldName) =>
+        touched[name] && errors[name]
+            ? `${styles.phoneField} ${styles.fieldError}`
+            : styles.phoneField;
 
     return (
-        <>
+        <div className={styles.page}>
             <AuthHeader variant="register" />
             <main className={styles.container}>
                 <div className={styles.shell}>
+                    {/* ── Showcase ── */}
                     <section className={styles.showcasePanel}>
+                        <div className={styles.showcaseDecor} aria-hidden="true">
+                            {SHOWCASE_CHIPS.map(({ Icon, x, y, rot, delay }, i) => (
+                                <div
+                                    key={i}
+                                    className={styles.showcaseChip}
+                                    style={
+                                        {
+                                            '--x': x,
+                                            '--y': y,
+                                            '--rot': rot,
+                                            '--delay': delay,
+                                        } as React.CSSProperties
+                                    }
+                                >
+                                    <Icon size={22} strokeWidth={1.9} />
+                                </div>
+                            ))}
+                        </div>
+
                         <div className={styles.showcaseContent}>
-                            <div className={styles.showcaseLogo} aria-hidden="true">⚡</div>
-                            <p className={styles.label}>NEW USER SPECIAL</p>
-                            <h1 className={styles.showcaseTitle}>
+                            <div className={styles.showcaseLogo} aria-hidden="true">
+                                <Zap size={30} strokeWidth={2.2} />
+                            </div>
+                            <span className={styles.showcaseTag}>
+                                <Gift size={14} strokeWidth={2.4} aria-hidden="true" />
+                                New user special
+                            </span>
+                            <h2 className={styles.showcaseTitle}>
                                 Fresh groceries at your door in 10 minutes.
-                            </h1>
+                            </h2>
                             <p className={styles.showcaseSubtitle}>
-                                Join CrewBasket for farm-fresh produce, everyday essentials,
+                                Join MrVeggies for farm-fresh produce, everyday essentials,
                                 and a little more time back in your day.
                             </p>
-                            <Image
-                                src={heroImage}
-                                alt="A grocery bag filled with fresh produce and everyday essentials"
-                                width={512}
-                                height={382}
-                                priority
-                                style={{ width: '100%', height: 'auto', marginTop: 20, objectFit: 'contain' }}
-                            />
-                            <div style={{ marginTop: 28, textAlign: 'left' }}>
-                                <p style={{ marginBottom: 14, fontWeight: 700, color: 'var(--c-brand-dark)' }}>
-                                    Flat ₹100 off your first 3 orders
-                                </p>
-                                <p style={{ marginBottom: 10, color: 'var(--c-muted)' }}>Delivered in 8-12 minutes</p>
-                                <p style={{ marginBottom: 10, color: 'var(--c-muted)' }}>Wholesale prices on 5,000+ essentials</p>
-                                <p style={{ color: 'var(--c-muted)' }}>Quality checked, from farm to doorstep</p>
-                            </div>
+
+                            <ul className={styles.featureList} role="list">
+                                {FEATURES.map(({ Icon, label, highlight }) => (
+                                    <li
+                                        key={label}
+                                        className={`${styles.feature} ${highlight ? styles.featureHighlight : ''}`}
+                                    >
+                                        <span className={styles.featureIcon}>
+                                            <Icon size={17} strokeWidth={2.2} />
+                                        </span>
+                                        {label}
+                                    </li>
+                                ))}
+                            </ul>
                         </div>
                     </section>
 
+                    {/* ── Form ── */}
                     <section className={styles.formPanel}>
                         <div className={styles.card}>
                             <header className={styles.header}>
-                                <div className={styles.logo} aria-hidden="true">🛒</div>
-                                <h2 className={styles.title}>Create your account</h2>
+                                <div className={styles.logo} aria-hidden="true">
+                                    <ShoppingBasket size={28} strokeWidth={2.2} />
+                                </div>
+                                <h1 className={styles.title}>Create your account</h1>
                                 <p className={styles.subtitle}>
                                     A quick 30-second setup to get your first delivery moving.
                                 </p>
@@ -224,7 +333,8 @@ export default function SignupForm() {
                             <form className={styles.form} onSubmit={handleSubmit} noValidate>
                                 <div className={styles.inputGroup}>
                                     <label className={styles.label} htmlFor="fullName">Full name</label>
-                                    <div className={styles.phoneField} style={fieldBorder('fullName')}>
+                                    <div className={fieldClass('fullName')}>
+                                        <User className={styles.fieldIcon} size={18} strokeWidth={2.2} aria-hidden="true" />
                                         <input
                                             className={styles.phoneInput}
                                             id="fullName"
@@ -248,7 +358,8 @@ export default function SignupForm() {
 
                                 <div className={styles.inputGroup}>
                                     <label className={styles.label} htmlFor="email">Email address</label>
-                                    <div className={styles.phoneField} style={fieldBorder('email')}>
+                                    <div className={fieldClass('email')}>
+                                        <Mail className={styles.fieldIcon} size={18} strokeWidth={2.2} aria-hidden="true" />
                                         <input
                                             className={styles.phoneInput}
                                             id="email"
@@ -273,12 +384,13 @@ export default function SignupForm() {
 
                                 <div className={styles.inputGroup}>
                                     <label className={styles.label} htmlFor="password">Password</label>
-                                    <div className={styles.phoneField} style={fieldBorder('password')}>
+                                    <div className={fieldClass('password')}>
+                                        <Lock className={styles.fieldIcon} size={18} strokeWidth={2.2} aria-hidden="true" />
                                         <input
                                             className={styles.phoneInput}
                                             id="password"
                                             name="password"
-                                            type="password"
+                                            type={showPassword ? 'text' : 'password'}
                                             autoComplete="new-password"
                                             placeholder="At least 8 characters"
                                             value={values.password}
@@ -289,6 +401,19 @@ export default function SignupForm() {
                                             disabled={isLoading}
                                             required
                                         />
+                                        <button
+                                            type="button"
+                                            className={styles.iconToggle}
+                                            onClick={() => setShowPassword((prev) => !prev)}
+                                            disabled={isLoading}
+                                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                        >
+                                            {showPassword ? (
+                                                <EyeOff size={18} strokeWidth={2.2} />
+                                            ) : (
+                                                <Eye size={18} strokeWidth={2.2} />
+                                            )}
+                                        </button>
                                     </div>
                                     <p className={styles.hint}>Use letters and numbers, 8 characters or more.</p>
                                     {touched.password && errors.password && (
@@ -297,10 +422,12 @@ export default function SignupForm() {
                                 </div>
 
                                 <div className={styles.inputGroup}>
-                                    <label className={styles.label} htmlFor="mobileNumber">Mobile number <span>(optional)</span></label>
-                                    <div className={styles.phoneField} style={fieldBorder('mobileNumber')}>
+                                    <label className={styles.label} htmlFor="mobileNumber">
+                                        Mobile number <span className={styles.optional}>(optional)</span>
+                                    </label>
+                                    <div className={fieldClass('mobileNumber')}>
                                         <span className={styles.countryCode}>
-                                            <span role="img" aria-label="India flag">🇮🇳</span> +91
+                                            <Phone size={16} strokeWidth={2.2} aria-hidden="true" /> +91
                                         </span>
                                         <input
                                             className={styles.phoneInput}
@@ -327,18 +454,29 @@ export default function SignupForm() {
 
                                 <div>
                                     <button
-                                        className={styles.link}
+                                        className={`${styles.link} ${styles.linkWithIcon}`}
                                         type="button"
                                         onClick={toggleReferral}
                                         aria-expanded={showReferral}
                                         disabled={isLoading}
                                     >
-                                        {showReferral ? '− Remove referral code' : '+ Have a referral code?'}
+                                        {showReferral ? (
+                                            <>
+                                                <Minus size={15} strokeWidth={2.6} aria-hidden="true" />
+                                                Remove referral code
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Plus size={15} strokeWidth={2.6} aria-hidden="true" />
+                                                Have a referral code?
+                                            </>
+                                        )}
                                     </button>
                                     {showReferral && (
-                                        <div className={styles.inputGroup} style={{ marginTop: 12 }}>
+                                        <div className={`${styles.inputGroup} ${styles.referralField}`}>
                                             <label className={styles.label} htmlFor="referralCode">Referral code</label>
-                                            <div className={styles.phoneField} style={fieldBorder('referralCode')}>
+                                            <div className={fieldClass('referralCode')}>
+                                                <Gift className={styles.fieldIcon} size={18} strokeWidth={2.2} aria-hidden="true" />
                                                 <input
                                                     className={styles.phoneInput}
                                                     id="referralCode"
@@ -361,7 +499,7 @@ export default function SignupForm() {
                                     )}
                                 </div>
 
-                                <label className={styles.checkboxLabel} htmlFor="whatsappConsent">
+                                <label className={`${styles.checkboxLabel} ${styles.consent}`} htmlFor="whatsappConsent">
                                     <input
                                         className={styles.checkbox}
                                         id="whatsappConsent"
@@ -375,21 +513,34 @@ export default function SignupForm() {
                                 </label>
 
                                 <button className={styles.submitBtn} type="submit" disabled={isLoading}>
-                                    {isLoading ? 'Creating account...' : <>Create account <span aria-hidden="true">→</span></>}
+                                    {isLoading ? (
+                                        <>
+                                            <Loader2 className={styles.spin} size={18} strokeWidth={2.4} />
+                                            Creating account...
+                                        </>
+                                    ) : (
+                                        <>
+                                            Create account
+                                            <ArrowRight size={18} strokeWidth={2.4} />
+                                        </>
+                                    )}
                                 </button>
                             </form>
 
                             <div className={styles.securityFooter}>
-                                <span className={styles.securityNote}>256-bit encrypted and privacy protected</span>
+                                <span className={styles.securityNote}>
+                                    <ShieldCheck size={15} strokeWidth={2.3} aria-hidden="true" />
+                                    256-bit encrypted and privacy protected
+                                </span>
                             </div>
 
                             <p className={styles.footer}>
-                                Already have an account? <a href="/auth/login">Log in</a>
+                                Already have an account? <Link href="/auth/login">Log in</Link>
                             </p>
                         </div>
                     </section>
                 </div>
             </main>
-        </>
+        </div>
     );
 }

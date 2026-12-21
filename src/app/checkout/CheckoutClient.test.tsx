@@ -9,12 +9,12 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Address } from "@/types/address";
-import type { CartItem } from "@/types/cart";
+import type { BasketItem } from "@/types/basket";
 import CheckoutClient from "./CheckoutClient";
 
-type CartStoreItem = CartItem & { quantity: number };
+type BasketStoreItem = BasketItem & { quantity: number };
 
-let mockCartItems: CartStoreItem[] = [];
+let mockBasketItems: BasketStoreItem[] = [];
 const mockRemoveItem = vi.fn();
 const mockTotal = vi.fn(() => 0);
 
@@ -43,20 +43,20 @@ vi.mock("@/components/layout/Navbar", () => ({
     default: () => <div data-testid="navbar" />,
 }));
 
-vi.mock("@/store/useCartStore", () => ({
+vi.mock("@/store/useBasketStore", () => ({
     parsePrice: (value: string | number) => {
         const cleaned = String(value).replace(/[^0-9.]/g, "");
         return cleaned ? Number(cleaned) : 0;
     },
-    useCartStore: (
+    useBasketStore: (
         selector: (state: {
-            items: CartStoreItem[];
+            items: BasketStoreItem[];
             removeItem: typeof mockRemoveItem;
             total: typeof mockTotal;
         }) => unknown,
     ) =>
         selector({
-            items: mockCartItems,
+            items: mockBasketItems,
             removeItem: mockRemoveItem,
             total: mockTotal,
         }),
@@ -95,7 +95,7 @@ const savedAddress: Address = {
     isDefault: true,
 };
 
-const cartItem: CartStoreItem = {
+const basketItem: BasketStoreItem = {
     product_id: "veg-1",
     product_name: "Organic Carrots",
     discounted_price: "₹120",
@@ -106,7 +106,7 @@ const cartItem: CartStoreItem = {
 
 describe("CheckoutClient", () => {
     beforeEach(() => {
-        mockCartItems = [];
+        mockBasketItems = [];
         mockRemoveItem.mockClear();
         mockTotal.mockReset().mockReturnValue(0);
         mockAddresses = [savedAddress];
@@ -122,11 +122,11 @@ describe("CheckoutClient", () => {
         vi.restoreAllMocks();
     });
 
-    it("renders empty cart state when cart has no items", () => {
+    it("renders empty basket state when basket has no items", () => {
         const { container } = render(<CheckoutClient />);
         const view = within(container);
 
-        expect(view.getByText("Your cart is empty")).toBeInTheDocument();
+        expect(view.getByText("Your basket is empty")).toBeInTheDocument();
         expect(view.getByRole("link", { name: "Browse Products" })).toHaveAttribute(
             "href",
             "/search",
@@ -134,7 +134,7 @@ describe("CheckoutClient", () => {
     });
 
     it("validates and saves a new address when no saved addresses exist", () => {
-        mockCartItems = [cartItem];
+        mockBasketItems = [basketItem];
         mockTotal.mockReturnValue(240);
         mockAddresses = [];
 
@@ -184,7 +184,7 @@ describe("CheckoutClient", () => {
 
     it("applies coupon in review step and completes payment to confirmation step", async () => {
         vi.useFakeTimers();
-        mockCartItems = [cartItem];
+        mockBasketItems = [basketItem];
         mockTotal.mockReturnValue(240);
 
         const { container } = render(<CheckoutClient />);

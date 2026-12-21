@@ -2,15 +2,35 @@
 import React from "react";
 import { act, cleanup, fireEvent, render, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ProductSchema } from "@/types/cart";
+import type { Basket } from "@/types/basket";
+import type { ProductSchema } from "@/types/product";
 import ProductCard from "./ProductCard";
 
 const mockAddItem = vi.fn();
+const mockAddItemToBasket = vi.fn();
+let mockBaskets: Basket[] = [];
 
-vi.mock("@/store/useCartStore", () => ({
-    useCartStore: () => ({
-        addItem: mockAddItem,
-    }),
+vi.mock("@/store/useBasketStore", () => ({
+    useBasketStore: (selector: (s: { addItem: typeof mockAddItem }) => unknown) =>
+        selector({ addItem: mockAddItem }),
+}));
+
+vi.mock("@/store/useBasketsStore", () => ({
+    useBasketsStore: (
+        selector: (s: {
+            baskets: Basket[];
+            addItem: typeof mockAddItemToBasket;
+        }) => unknown,
+    ) =>
+        selector({
+            baskets: mockBaskets,
+            addItem: mockAddItemToBasket,
+        }),
+}));
+
+vi.mock("@/store/useAuthStore", () => ({
+    useAuthStore: (selector: (s: { user: { uid: string } | null }) => unknown) =>
+        selector({ user: { uid: "u-current" } }),
 }));
 
 const baseProduct: ProductSchema = {
@@ -33,9 +53,36 @@ const baseProduct: ProductSchema = {
     review_content: "Crisp leaves with zero grit.",
 };
 
+const sampleBaskets: Basket[] = [
+    {
+        id: "b-open",
+        name: "Weekly Groceries",
+        kind: "solo",
+        status: "open",
+        ownerUid: "u1",
+        members: [{ uid: "u1", displayName: "Ananya" }],
+        items: [],
+        createdAt: 1,
+        updatedAt: 1,
+    },
+    {
+        id: "b-locked",
+        name: "Flat 4B",
+        kind: "shared",
+        status: "locked",
+        ownerUid: "u1",
+        members: [{ uid: "u1", displayName: "Ananya" }],
+        items: [],
+        createdAt: 2,
+        updatedAt: 2,
+    },
+];
+
 describe("ProductCard", () => {
     beforeEach(() => {
         mockAddItem.mockClear();
+        mockAddItemToBasket.mockClear();
+        mockBaskets = sampleBaskets;
     });
 
     afterEach(() => {
@@ -89,7 +136,7 @@ describe("ProductCard", () => {
         expect(view.getByText("🛒")).toBeInTheDocument();
     });
 
-    it("adds product to cart without triggering onOpen and resets ADDED state after timeout", () => {
+    it("adds product to basket without triggering onOpen and resets ADDED state after timeout", () => {
         vi.useFakeTimers();
         const onOpen = vi.fn();
         const { container } = render(
@@ -98,7 +145,7 @@ describe("ProductCard", () => {
         const view = within(container);
 
         const addBtn = view.getByRole("button", {
-            name: /add organic baby spinach to cart/i,
+            name: /add organic baby spinach to basket/i,
         });
         expect(addBtn).toHaveTextContent("ADD");
 
@@ -149,5 +196,64 @@ describe("ProductCard", () => {
         fireEvent.click(view.getByRole("article"));
         expect(onOpen).toHaveBeenCalledTimes(3);
         expect(onOpen).toHaveBeenLastCalledWith(baseProduct);
+    });
+
+    it("opens hamburger dropdown and Add to adjacent basket selector, adding to open baskets and disabling locked ones", () => {
+        const onOpen = vi.fn();
+        const { container } = render(
+            <ProductCard product={baseProduct} onOpen={onOpen} />,
+        );
+        const view = within(container);
+
+        const hamburgerBtn = view.getByRole("button", {
+            name: /more options for organic baby spinach/i,
+        });
+        fireEvent.click(hamburgerBtn);
+
+        const addToItem = view.getByRole("menuitem", { name: /add to/i });
+        fireEvent.click(addToItem);
+
+        const openBasketBtn = view.getByRole("menuitem", {
+            name: /weekly groceries/i,
+        });
+        const lockedBasketBtn = view.getByRole("menuitem", {
+            name: /flat 4b/i,
+        });
+
+        expect(openBasketBtn).toBeEnabled();
+        expect(lockedBasketBtn).toBeDisabled();
+
+        fireEvent.click(openBasketBtn);
+
+        expect(mockAddItemToBasket).toHaveBeenCalledTimes(1);
+        expect(mockAddItemToBasket).toHaveBeenCalledWith(
+            "b-open",
+            {
+                product_id: "B001VEG",
+                product_name: "Organic Baby Spinach",
+                discounted_price: "₹45",
+                actual_price: "₹60",
+                quantity: 1,
+                img_link: "https://example.com/spinach.png",
+            },
+            "u-current",
+        );
+        expect(view.getByText("Added to Weekly Groceries")).toBeInTheDocument();
+        expect(onOpen).not.toHaveBeenCalled();
+    });
+
+    it("shows empty baskets state inside Add to menu when no baskets exist", () => {
+        mockBaskets = [];
+        const { container } = render(<ProductCard product={baseProduct} />);
+        const view = within(container);
+
+        fireEvent.click(
+            view.getByRole("button", {
+                name: /more options for organic baby spinach/i,
+            }),
+        );
+        fireEvent.click(view.getByRole("menuitem", { name: /add to/i }));
+
+        expect(view.getByText("No baskets available")).toBeInTheDocument();
     });
 });

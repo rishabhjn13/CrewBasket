@@ -1,4 +1,3 @@
-// app/auth/signup/page.tsx
 import type { Metadata } from 'next';
 import SignupForm from './SignupForm';
 

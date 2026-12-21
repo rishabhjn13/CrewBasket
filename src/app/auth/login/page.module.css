@@ -596,6 +596,66 @@
     text-decoration: underline;
 }
 
+/* ---------- Signup additions ---------- */
+.showcaseTag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 16px;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: var(--radius-pill);
+}
+
+.featureHighlight {
+    margin-bottom: 4px;
+    padding: 12px 14px;
+    font-weight: 700;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 16px;
+}
+
+.featureHighlight .featureIcon {
+    color: var(--c-brand);
+    background: #fff;
+}
+
+.optional {
+    font-weight: 500;
+    color: var(--c-muted);
+}
+
+.linkWithIcon {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.referralField {
+    margin-top: 12px;
+    animation: fadeUp 0.25s ease both;
+}
+
+.consent {
+    align-items: flex-start;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--c-muted);
+}
+
+.consent .checkbox {
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
 /* ---------- Keyframes ---------- */
 @keyframes fadeUp {
     from {

@@ -25,7 +25,12 @@ import {
 } from 'lucide-react';
 import styles from './page.module.css';
 import AuthHeader from '@/components/layout/AuthHeader';
-import { resetPassword, signInWithEmail, signInWithGoogle } from '@/services/auth';
+import {
+    sendPasswordReset,
+    signInWithEmail,
+    signInWithGoogle,
+} from '@/services/aws/auth';
+import { fetchUserAttributes } from 'aws-amplify/auth';
 
 const REDIRECT_AFTER_LOGIN = '/';
 const REDIRECT_DELAY_MS = 350;
@@ -49,18 +54,34 @@ const SHOWCASE_CHIPS: {
     rot: string;
     delay: string;
 }[] = [
-    { Icon: Apple, x: '8%', y: '10%', rot: '-10deg', delay: '0s' },
-    { Icon: Carrot, x: '82%', y: '8%', rot: '8deg', delay: '0.8s' },
-    { Icon: Milk, x: '10%', y: '84%', rot: '7deg', delay: '1.6s' },
-    { Icon: Croissant, x: '80%', y: '82%', rot: '-8deg', delay: '0.4s' },
-];
+        { Icon: Apple, x: '8%', y: '10%', rot: '-10deg', delay: '0s' },
+        { Icon: Carrot, x: '82%', y: '8%', rot: '8deg', delay: '0.8s' },
+        { Icon: Milk, x: '10%', y: '84%', rot: '7deg', delay: '1.6s' },
+        { Icon: Croissant, x: '80%', y: '82%', rot: '-8deg', delay: '0.4s' },
+    ];
 
 const maskEmail = (email: string) => email.replace(/^(.).*(@.*)$/, '$1***$2');
 
-function getErrorCode(error: unknown): string {
-    if (typeof error === 'object' && error !== null && 'code' in error) {
-        const code = (error as { code?: unknown }).code;
-        if (typeof code === 'string') return code;
+function normalizeCognitoErrorCode(error: unknown): string {
+    if (typeof error === 'object' && error !== null) {
+        const name = 'name' in error ? String((error as { name?: unknown }).name) : '';
+        switch (name) {
+            case 'NotAuthorizedException':
+            case 'UserNotFoundException':
+                return 'auth/invalid-credential';
+            case 'UserNotConfirmedException':
+                return 'auth/user-not-confirmed';
+            case 'InvalidParameterException':
+                return 'auth/invalid-email';
+            case 'TooManyRequestsException':
+            case 'LimitExceededException':
+                return 'auth/too-many-requests';
+            case 'NetworkError':
+                return 'auth/network-request-failed';
+        }
+        if ('code' in error && typeof (error as { code?: unknown }).code === 'string') {
+            return (error as { code: string }).code;
+        }
     }
     return 'unknown';
 }
@@ -117,7 +138,11 @@ export default function LoginForm() {
         };
     }, []);
 
-    const scheduleRedirect = (firstName: string | null | undefined, toastId: string, prefix = 'Welcome back') => {
+    const scheduleRedirect = (
+        firstName: string | null | undefined,
+        toastId: string,
+        prefix = 'Welcome back'
+    ) => {
         toast.success(firstName ? `${prefix}, ${firstName}!` : `${prefix}!`, {
             id: toastId,
             duration: 2000,
@@ -176,12 +201,26 @@ export default function LoginForm() {
         const toastId = toast.loading('Logging you in...');
 
         try {
-            const credential = await signInWithEmail(cleanEmail, password, rememberDevice);
-            const firstName = credential.user.displayName?.split(' ')[0];
+            const result = await signInWithEmail(cleanEmail, password);
+
+            if (result?.nextStep?.signInStep === 'CONFIRM_SIGN_UP') {
+                toast.success('Please verify your email to continue.', { id: toastId });
+                router.replace(`/auth/verify?email=${encodeURIComponent(cleanEmail)}`);
+                return;
+            }
+
+            const attributes = await fetchUserAttributes().catch(() => ({} as Record<string, string | undefined>));
+            const firstName = attributes.name?.split(' ')[0];
             scheduleRedirect(firstName, toastId, 'Welcome back');
         } catch (err) {
-            const code = getErrorCode(err);
-            console.error('[Login] Firebase login failed:', code);
+            const code = normalizeCognitoErrorCode(err);
+            if (code === 'auth/user-not-confirmed') {
+                toast.success('Please verify your email to continue.', { id: toastId });
+                router.replace(`/auth/verify?email=${encodeURIComponent(cleanEmail)}`);
+                return;
+            }
+
+            console.error('[Login] Cognito login failed:', code);
             const message = getLoginErrorMessage(code);
             setFormError(message);
             toast.error(message, { id: toastId });
@@ -197,11 +236,9 @@ export default function LoginForm() {
         const toastId = toast.loading('Opening Google...');
 
         try {
-            const credential = await signInWithGoogle(rememberDevice);
-            const firstName = credential.user.displayName?.split(' ')[0];
-            scheduleRedirect(firstName, toastId, 'Welcome');
+            await signInWithGoogle();
         } catch (err) {
-            const code = getErrorCode(err);
+            const code = normalizeCognitoErrorCode(err);
             console.error('[Login] Google sign in failed:', code);
 
             if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
@@ -229,10 +266,10 @@ export default function LoginForm() {
 
         const toastId = toast.loading('Sending reset link...');
         try {
-            await resetPassword(cleanEmail);
+            await sendPasswordReset(cleanEmail);
             toast.success('If an account exists for this email, a reset link is on its way.', { id: toastId });
         } catch (err) {
-            const code = getErrorCode(err);
+            const code = normalizeCognitoErrorCode(err);
             console.error('[Login] Password reset failed:', code, maskEmail(cleanEmail));
             const message =
                 code === 'auth/too-many-requests'

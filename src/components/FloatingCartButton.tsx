@@ -2,15 +2,15 @@
 
 import React from 'react';
 import styles from './FloatingCartButton.module.css';
-import { useCartStore } from '@/store/useCartStore';
+import { useBasketStore } from '@/store/useBasketStore';
 
 const FloatingCartButton: React.FC = () => {
-    const { openCart, items } = useCartStore();
+    const { openBasket, items } = useBasketStore();
     return (
         <button
             className={styles.floatingCartBtn}
-            onClick={openCart}
-            aria-label="Open Cart"
+            onClick={openBasket}
+            aria-label="Open Basket"
         >
             <div className={styles.iconWrapper}>
                 <svg

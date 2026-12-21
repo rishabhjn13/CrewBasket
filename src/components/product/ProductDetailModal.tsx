@@ -3,8 +3,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import styles from './ProductDetailModal.module.css';
-import { ProductSchema } from '../../types/cart';
-import { useCartStore } from '@/store/useCartStore';
+import { ProductSchema } from '../../types/basket';
+import { useBasketStore } from '@/store/useBasketStore';
 
 interface ProductDetailModalProps {
     /** The product to show. The modal renders nothing when this is null. */
@@ -66,7 +66,7 @@ const ProductDetailModalContent: React.FC<ContentProps> = ({
     relatedProducts = [],
     onSelectProduct,
 }) => {
-    const { addItem } = useCartStore();
+    const { addItem } = useBasketStore();
     const closeRef = useRef<HTMLButtonElement>(null);
 
     const [quantity, setQuantity] = useState(1);
@@ -160,17 +160,17 @@ const ProductDetailModalContent: React.FC<ContentProps> = ({
     const unitPrice = view.hasPrice ? view.price : 0;
     const totalLabel = view.hasPrice ? formatPrice(unitPrice * quantity) : '';
 
-    const handleAddToCart = () => {
+    const handleAddToBasket = () => {
         for (let i = 0; i < quantity; i++) addItem(product);
-        console.log(`[ProductModal] Added ${quantity} × "${product.product_name}" to cart`);
-        toast.success(`${quantity} × added to cart`);
+        console.log(`[ProductModal] Added ${quantity} × "${product.product_name}" to basket`);
+        toast.success(`${quantity} × added to basket`);
         setAdded(true);
         setTimeout(() => setAdded(false), 1800);
     };
 
     const handleAddRelated = (item: ProductSchema) => {
         addItem(item);
-        toast.success('Added to cart');
+        toast.success('Added to basket');
     };
 
     const handleShare = async () => {
@@ -362,9 +362,9 @@ const ProductDetailModalContent: React.FC<ContentProps> = ({
                             <button
                                 type="button"
                                 className={`${styles.addBtn} ${added ? styles.addBtnAdded : ''}`}
-                                onClick={handleAddToCart}
+                                onClick={handleAddToBasket}
                             >
-                                {added ? '✓ Added to cart' : `Add to Cart${totalLabel ? ` • ${totalLabel}` : ''}`}
+                                {added ? '✓ Added to basket' : `Add to Basket${totalLabel ? ` • ${totalLabel}` : ''}`}
                             </button>
 
                             <div className={styles.deliveryRow}>
@@ -478,7 +478,7 @@ const ProductDetailModalContent: React.FC<ContentProps> = ({
                                                 type="button"
                                                 className={styles.relAdd}
                                                 onClick={() => handleAddRelated(item)}
-                                                aria-label={`Add ${item.product_name} to cart`}
+                                                aria-label={`Add ${item.product_name} to basket`}
                                             >
                                                 + ADD
                                             </button>

@@ -2,15 +2,27 @@
 
 import Fuse, { IFuseOptions } from 'fuse.js';
 import { useRouter, useSearchParams } from 'next/navigation';
-import React, { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import {
+    ArrowUpDown,
+    ChevronDown,
+    IndianRupee,
+    LayoutGrid,
+    RotateCcw,
+    Search,
+    SearchX,
+    SlidersHorizontal,
+    Star,
+    X,
+} from 'lucide-react';
 import Navbar from '@/components/layout/Navbar';
 import ProductCard from '../../components/product/ProductCard';
 import styles from './Search.module.css';
-import { fetchAllProducts } from '@/services/firebase/firestore';
-import { ProductSchema } from '@/types/cart';
+import { fetchAllProducts } from '@/services/aws/products-client';
+import { ProductSchema } from '@/types/basket';
 import LoadingSpinner from '../../components/ui/LoadingSpinner';
 import ProductDetailModal from '../../components/product/ProductDetailModal';
-import { formatCategory, getPrice, getRating, getTopCategory, renderStars } from '@/utils/helpers';
+import { formatCategory, getPrice, getRating, getTopCategory } from '@/utils/helpers';
 import { Toaster } from 'react-hot-toast';
 
 
@@ -24,6 +36,8 @@ const SORT_OPTIONS = [
     { value: 'name', label: 'Name A–Z' },
 ] as const;
 
+const RATING_OPTIONS = [0, 3, 4, 4.5] as const;
+
 type SortValue = typeof SORT_OPTIONS[number]['value'];
 
 const FUSE_OPTIONS: IFuseOptions<ProductSchema> = {
@@ -36,9 +50,28 @@ const FUSE_OPTIONS: IFuseOptions<ProductSchema> = {
     minMatchCharLength: 1,
 };
 
+/** Five stars, filled up to the whole number of `value`. */
+function RatingStars({ value }: { value: number }) {
+    const filled = Math.floor(value);
+
+    return (
+        <span className={styles.stars} aria-hidden="true">
+            {[1, 2, 3, 4, 5].map((n) => (
+                <Star
+                    key={n}
+                    size={14}
+                    strokeWidth={2}
+                    fill={n <= filled ? 'currentColor' : 'none'}
+                />
+            ))}
+        </span>
+    );
+}
+
 export default function SearchClient() {
     const router = useRouter();
     const searchParams = useSearchParams();
+    const searchInputRef = useRef<HTMLInputElement>(null);
 
     const initialQuery = searchParams.get('q') ?? '';
 
@@ -52,6 +85,7 @@ export default function SearchClient() {
     const [minPrice, setMinPrice] = useState<string>('');
     const [maxPrice, setMaxPrice] = useState<string>('');
     const [minRating, setMinRating] = useState<number>(0);
+    const [filtersOpen, setFiltersOpen] = useState(false); // small screens only
     const [, startTransition] = useTransition();
 
     // Product detail modal
@@ -73,7 +107,7 @@ export default function SearchClient() {
                 setIsLoading(false);
             })
             .catch((error) => {
-                console.error('❌ [FETCH] fetchAllProducts threw an error:', error);
+                console.error('[FETCH] fetchAllProducts threw an error:', error);
                 setIsLoading(false);
             });
     }, []);
@@ -162,13 +196,19 @@ export default function SearchClient() {
         const value = e.target.value;
         setInputValue(value);
 
-        // The search box's "x" (or deleting all the text) shows all products again
+        // Deleting all the text shows all products again
         if (value === '' && activeQuery !== '') applyQuery('');
     }, [activeQuery, applyQuery]);
 
     const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === 'Enter') handleSearch();
     }, [handleSearch]);
+
+    const handleClearInput = useCallback(() => {
+        setInputValue('');
+        if (activeQuery !== '') applyQuery('');
+        searchInputRef.current?.focus();
+    }, [activeQuery, applyQuery]);
 
     const clearAll = useCallback(() => {
         setInputValue('');
@@ -208,99 +248,184 @@ export default function SearchClient() {
             <Navbar />
             <Toaster position="top-right" reverseOrder={false} />
             <main className={styles.page}>
-                <header className={styles.searchHeader}>
-                    <div className={styles.searchContainer}>
-                        <span className={styles.searchIcon} aria-hidden="true">🔍</span>
-                        <input
-                            type="search"
-                            className={styles.searchInput}
-                            placeholder="Search for products, categories…"
-                            value={inputValue}
-                            onChange={handleInputChange}
-                            onKeyDown={handleKeyDown}
-                            aria-label="Search products"
-                        />
+                <header className={styles.hero}>
+                    <div className={styles.heroInner}>
+                        <h1 className={styles.heroTitle}>Find your groceries</h1>
+                        <p className={styles.heroSubtitle}>
+                            {allProducts.length > 0
+                                ? `Search ${allProducts.length} products, from fresh produce to pantry staples.`
+                                : 'Search for products and categories.'}
+                        </p>
 
-                        <button className={styles.searchBtn} onClick={handleSearch}>Search</button>
-                    </div>
-                    <div className={styles.sortContainer}>
-                        <select
-                            className={styles.sortSelect}
-                            value={sortBy}
-                            onChange={(e) => setSortBy(e.target.value as SortValue)}
-                            aria-label="Sort products"
-                        >
-                            {SORT_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>{opt.label}</option>
-                            ))}
-                        </select>
+                        <div className={styles.searchContainer}>
+                            <Search className={styles.searchIcon} size={22} strokeWidth={2.2} aria-hidden="true" />
+                            <input
+                                ref={searchInputRef}
+                                type="search"
+                                className={styles.searchInput}
+                                placeholder="Search for products, categories…"
+                                value={inputValue}
+                                onChange={handleInputChange}
+                                onKeyDown={handleKeyDown}
+                                aria-label="Search products"
+                            />
+                            {inputValue && (
+                                <button
+                                    type="button"
+                                    className={styles.clearInputBtn}
+                                    onClick={handleClearInput}
+                                    aria-label="Clear search"
+                                >
+                                    <X size={17} strokeWidth={2.4} aria-hidden="true" />
+                                </button>
+                            )}
+                            <button type="button" className={styles.searchBtn} onClick={handleSearch}>
+                                <Search size={17} strokeWidth={2.6} aria-hidden="true" />
+                                <span className={styles.searchBtnLabel}>Search</span>
+                            </button>
+                        </div>
                     </div>
                 </header>
 
                 <div className={styles.mainContent}>
-                    <aside className={styles.sidebar} aria-label="Filters">
+                    <aside
+                        id="search-filters"
+                        className={`${styles.sidebar} ${filtersOpen ? styles.sidebarOpen : ''}`}
+                        aria-label="Filters"
+                    >
                         <div className={styles.sidebarHeader}>
-                            <h2 className={styles.sidebarTitle}>Filters</h2>
+                            <h2 className={styles.sidebarTitle}>
+                                <SlidersHorizontal size={18} strokeWidth={2.3} aria-hidden="true" />
+                                Filters
+                            </h2>
                             {activeFilterTags.length > 0 && (
-                                <button className={styles.clearBtn} onClick={clearAll}>Clear all</button>
+                                <button type="button" className={styles.clearBtn} onClick={clearAll}>
+                                    Clear all
+                                </button>
                             )}
                         </div>
+
                         <section className={styles.filterSection}>
-                            <p className={styles.filterTitle}>Category</p>
+                            <p className={styles.filterTitle}>
+                                <LayoutGrid size={14} strokeWidth={2.4} aria-hidden="true" />
+                                Category
+                            </p>
                             <div className={styles.categoryList}>
                                 {categoryOptions.map((option) => (
                                     <button
                                         key={option.key}
+                                        type="button"
                                         className={`${styles.categoryBtn} ${category === option.key ? styles.activeCategory : ''}`}
                                         onClick={() => setCategory(option.key)}
                                         aria-pressed={category === option.key}
                                     >
-                                        {option.label}
+                                        <span className={styles.categoryName}>{option.label}</span>
                                         <span className={styles.categoryCount}>{option.count}</span>
                                     </button>
                                 ))}
                             </div>
                         </section>
+
                         <section className={styles.filterSection}>
-                            <p className={styles.filterTitle}>Price Range (₹)</p>
+                            <p className={styles.filterTitle}>
+                                <IndianRupee size={14} strokeWidth={2.4} aria-hidden="true" />
+                                Price range
+                            </p>
                             <div className={styles.priceInputs}>
-                                <input type="number" className={styles.priceInput} placeholder="Min" value={minPrice} min={0} onChange={(e) => setMinPrice(e.target.value)} aria-label="Minimum price" />
-                                <span className={styles.priceSep}>–</span>
-                                <input type="number" className={styles.priceInput} placeholder="Max" value={maxPrice} min={0} onChange={(e) => setMaxPrice(e.target.value)} aria-label="Maximum price" />
+                                <div className={styles.priceField}>
+                                    <span className={styles.priceCurrency} aria-hidden="true">₹</span>
+                                    <input type="number" className={styles.priceInput} placeholder="Min" value={minPrice} min={0} onChange={(e) => setMinPrice(e.target.value)} aria-label="Minimum price" />
+                                </div>
+                                <span className={styles.priceSep} aria-hidden="true">–</span>
+                                <div className={styles.priceField}>
+                                    <span className={styles.priceCurrency} aria-hidden="true">₹</span>
+                                    <input type="number" className={styles.priceInput} placeholder="Max" value={maxPrice} min={0} onChange={(e) => setMaxPrice(e.target.value)} aria-label="Maximum price" />
+                                </div>
                             </div>
                         </section>
+
                         <section className={styles.filterSection}>
-                            <p className={styles.filterTitle}>Minimum Rating</p>
+                            <p className={styles.filterTitle}>
+                                <Star size={14} strokeWidth={2.4} aria-hidden="true" />
+                                Minimum rating
+                            </p>
                             <div className={styles.ratingOptions} role="radiogroup" aria-label="Minimum rating">
-                                {[0, 3, 4, 4.5].map((val) => (
+                                {RATING_OPTIONS.map((val) => (
                                     <label key={val} className={styles.ratingLabel}>
                                         <input type="radio" name="minRating" value={val} checked={minRating === val} onChange={() => setMinRating(val)} />
-                                        {val === 0 ? 'Any rating' : <><span className={styles.stars}>{renderStars(val)}</span><span className={styles.ratingText}>&amp; up</span></>}
+                                        {val === 0 ? (
+                                            <span className={styles.ratingAny}>Any rating</span>
+                                        ) : (
+                                            <>
+                                                <RatingStars value={val} />
+                                                <span className={styles.ratingText}>{val} &amp; up</span>
+                                            </>
+                                        )}
                                     </label>
                                 ))}
                             </div>
                         </section>
                     </aside>
 
-                    <section>
+                    <section aria-label="Search results">
                         <div className={styles.resultsHeader}>
-                            <p className={styles.resultsCount}>
+                            <p className={styles.resultsCount} aria-live="polite">
                                 {activeQuery
                                     ? <><strong>{results.length}</strong> result{results.length !== 1 ? 's' : ''} for &ldquo;{activeQuery}&rdquo;</>
                                     : <><strong>{results.length}</strong> product{results.length !== 1 ? 's' : ''}</>
                                 }
                             </p>
+
+                            <div className={styles.toolbar}>
+                                <button
+                                    type="button"
+                                    className={styles.filterToggle}
+                                    onClick={() => setFiltersOpen((open) => !open)}
+                                    aria-expanded={filtersOpen}
+                                    aria-controls="search-filters"
+                                >
+                                    <SlidersHorizontal size={16} strokeWidth={2.3} aria-hidden="true" />
+                                    {filtersOpen ? 'Hide filters' : 'Show filters'}
+                                    {activeFilterTags.length > 0 && (
+                                        <span className={styles.filterBadge}>{activeFilterTags.length}</span>
+                                    )}
+                                </button>
+
+                                <div className={styles.sortContainer}>
+                                    <ArrowUpDown className={styles.sortIcon} size={16} strokeWidth={2.3} aria-hidden="true" />
+                                    <select
+                                        className={styles.sortSelect}
+                                        value={sortBy}
+                                        onChange={(e) => setSortBy(e.target.value as SortValue)}
+                                        aria-label="Sort products"
+                                    >
+                                        {SORT_OPTIONS.map((opt) => (
+                                            <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                        ))}
+                                    </select>
+                                    <ChevronDown className={styles.sortChevron} size={16} strokeWidth={2.3} aria-hidden="true" />
+                                </div>
+                            </div>
                         </div>
+
                         {activeFilterTags.length > 0 && (
                             <div className={styles.activeFilters} aria-label="Active filters">
                                 {activeFilterTags.map((tag) => (
                                     <span key={tag.key} className={styles.filterTag}>
                                         {tag.label}
-                                        <button className={styles.filterTagRemove} onClick={tag.remove} aria-label={`Remove filter: ${tag.label}`}>×</button>
+                                        <button
+                                            type="button"
+                                            className={styles.filterTagRemove}
+                                            onClick={tag.remove}
+                                            aria-label={`Remove filter: ${tag.label}`}
+                                        >
+                                            <X size={12} strokeWidth={3} aria-hidden="true" />
+                                        </button>
                                     </span>
                                 ))}
                             </div>
                         )}
+
                         <div className={styles.productGrid}>
                             {results.length > 0 ? (
                                 results.map((product) => (
@@ -308,10 +433,15 @@ export default function SearchClient() {
                                 ))
                             ) : (
                                 <div className={styles.noResults}>
-                                    <span className={styles.noResultsIcon} aria-hidden="true">🛒</span>
+                                    <div className={styles.noResultsIcon} aria-hidden="true">
+                                        <SearchX size={38} strokeWidth={1.8} />
+                                    </div>
                                     <p className={styles.noResultsTitle}>No products found</p>
                                     <p className={styles.noResultsText}>Try adjusting your search term or filters.</p>
-                                    <button className={styles.noResultsReset} onClick={clearAll}>Clear all filters</button>
+                                    <button type="button" className={styles.noResultsReset} onClick={clearAll}>
+                                        <RotateCcw size={16} strokeWidth={2.4} aria-hidden="true" />
+                                        Clear all filters
+                                    </button>
                                 </div>
                             )}
                         </div>

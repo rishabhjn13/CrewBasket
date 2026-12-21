@@ -27,9 +27,11 @@ import {
 } from 'lucide-react';
 import { cn } from '@/utils/helpers';
 import { useAuthStore } from '@/store/useAuthStore';
-import { useCartStore } from '@/store/useCartStore';
-import CartSidebar from '../cart/CartSidebar';
+import { useBasketStore } from '@/store/useBasketStore';
 import styles from './Navbar.module.css';
+
+import BasketsModal from '../basket/BasketsModal';
+import { useBasketsStore } from '@/store/useBasketsStore';
 
 const NAV_LINKS: { label: string; href: string; Icon: LucideIcon }[] = [
     { label: 'Explore', href: '/#categories', Icon: Compass },
@@ -96,7 +98,7 @@ const Navbar: React.FC = () => {
     const drawerId = useId();
 
     const user = useAuthStore((state) => state.user);
-    const { items, isCartOpen, openCart, closeCart } = useCartStore();
+    const { items, isBasketOpen, openBasket, closeBasket } = useBasketStore();
     const scrolled = useSyncExternalStore(subscribeToScroll, getScrolled, getServerScrolled);
 
     /* ── Location ── */
@@ -185,8 +187,12 @@ const Navbar: React.FC = () => {
 
     const closeMenu = () => setMenuOpen(false);
 
-    const totalItems = items.reduce((sum, i) => sum + (i.quantity ?? 1), 0);
-    const cartLabel = `Cart, ${totalItems} ${totalItems === 1 ? 'item' : 'items'}`;
+    const baskets = useBasketsStore((state) => state.baskets);
+    const totalItems = baskets.reduce(
+        (sum, b) => sum + b.items.reduce((s, i) => s + i.quantity, 0),
+        0,
+    );
+    const basketLabel = `Basket, ${totalItems} ${totalItems === 1 ? 'item' : 'items'}`;
     const fullName = user?.displayName || 'Profile';
     const firstName = fullName.split(' ')[0];
 
@@ -259,11 +265,11 @@ const Navbar: React.FC = () => {
                                     <button
                                         type="button"
                                         className={styles.cartBtn}
-                                        onClick={openCart}
-                                        aria-label={cartLabel}
+                                        onClick={openBasket}
+                                        aria-label={basketLabel}
                                     >
                                         <ShoppingCart size={19} strokeWidth={2.2} />
-                                        <span className={styles.cartLabel}>Cart</span>
+                                        <span className={styles.cartLabel}>Baskets</span>
                                         {totalItems > 0 && (
                                             <span key={totalItems} className={styles.cartBadge}>
                                                 {totalItems}
@@ -363,12 +369,12 @@ const Navbar: React.FC = () => {
                                             type="button"
                                             className={styles.drawerCartBtn}
                                             onClick={() => {
-                                                openCart();
+                                                openBasket();
                                                 closeMenu();
                                             }}
                                         >
                                             <ShoppingCart size={18} strokeWidth={2.2} />
-                                            View Cart
+                                            View Basket
                                             {totalItems > 0 && (
                                                 <span className={styles.drawerCartBadge}>{totalItems}</span>
                                             )}
@@ -397,7 +403,15 @@ const Navbar: React.FC = () => {
             </header>
 
             {/* Outside the blurred bar: backdrop-filter would otherwise trap a fixed sidebar */}
-            <CartSidebar isOpen={isCartOpen} onClose={closeCart} />
+            <BasketsModal
+                isOpen={isBasketOpen}
+                onClose={closeBasket}
+                currentUser={
+                    user
+                        ? { uid: user.uid, displayName: user.displayName ?? 'You', photoURL: user.photoURL }
+                        : null
+                }
+            />
         </>
     );
 };

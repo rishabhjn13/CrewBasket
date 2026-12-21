@@ -1,27 +1,32 @@
 'use client';
 
 import React from 'react';
+import { MapPin, Plus } from 'lucide-react';
 import styles from './AddressBook.module.css';
 import AddressCard from './AddressCard';
 import type { Address } from '@/types/address';
 
 interface AddressListProps {
     addresses: Address[];
+    onAdd: () => void;
     onEdit: (address: Address) => void;
     onDelete: (id: string) => void;
     onMakeDefault: (id: string) => void;
 }
 
-const AddressList: React.FC<AddressListProps> = ({ addresses, onEdit, onDelete, onMakeDefault }) => {
+const AddressList: React.FC<AddressListProps> = ({ addresses, onAdd, onEdit, onDelete, onMakeDefault }) => {
     if (addresses.length === 0) {
         return (
             <div className={styles.emptyState}>
-                <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z" />
-                    <circle cx="12" cy="10" r="2.5" />
-                </svg>
-                <p>No saved addresses yet. Use &ldquo;Add New Address&rdquo; to create one.</p>
+                <span className={styles.emptyIcon} aria-hidden="true">
+                    <MapPin size={34} strokeWidth={1.8} />
+                </span>
+                <h2>No saved addresses yet</h2>
+                <p>Add your home or work address so checkout takes one tap.</p>
+                <button type="button" className={styles.addBtn} onClick={onAdd}>
+                    <Plus size={18} strokeWidth={2.6} aria-hidden="true" />
+                    Add New Address
+                </button>
             </div>
         );
     }

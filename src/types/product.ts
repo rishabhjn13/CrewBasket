@@ -17,19 +17,3 @@ export interface ProductSchema {
   review_title: string;
   review_content: string;
 }
-interface CartItem {
-  product_id: string;
-  product_name: string;
-  discounted_price: string;
-  actual_price: string;
-  quantity: number;
-  img_link?: string;
-}
-interface CartSidebarProps {
-  isOpen: boolean;
-  onClose: () => void;
-  cartItems: CartItem[];
-  onUpdateQuantity?: (id: string, quantity: number) => void;
-  onRemoveItem?: (id: string) => void;
-}
-export type { CartItem, CartSidebarProps };
