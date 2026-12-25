@@ -1,4 +1,4 @@
-import { ProductSchema } from "@/types/cart";
+import { ProductSchema } from "@/types/product";
 
 /** Joins class names, filtering out falsy values */
 export function cn(...classes: (string | undefined | null | false)[]): string {
@@ -49,6 +49,12 @@ export function formatCategory(category: string): string {
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replace(/\s*&\s*/g, " & ");
 }
+export function formatCount(count: number): string {
+  return count >= 1000
+    ? `${(count / 1000).toFixed(1).replace(/\.0$/, "")}k`
+    : String(count);
+}
+
 /** Clamp a number between min and max */
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);

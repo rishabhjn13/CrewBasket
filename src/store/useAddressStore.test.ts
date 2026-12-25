@@ -1,31 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Address, AddressInput } from "@/types/address";
 
-const {
-  docMock,
-  setDocMock,
-  onSnapshotMock,
-  serverTimestampMock,
-  authState,
-  authSubscribers,
-} = vi.hoisted(() => ({
-  docMock: vi.fn(() => "mock-address-doc-ref"),
-  setDocMock: vi.fn(),
-  onSnapshotMock: vi.fn(),
-  serverTimestampMock: vi.fn(() => "mock-timestamp"),
+const { authState, authSubscribers, fetchMock } = vi.hoisted(() => ({
   authState: { user: null as { uid: string } | null },
   authSubscribers: new Set<(state: { user: { uid: string } | null }) => void>(),
-}));
-
-vi.mock("firebase/firestore", () => ({
-  doc: docMock,
-  setDoc: setDocMock,
-  onSnapshot: onSnapshotMock,
-  serverTimestamp: serverTimestampMock,
-}));
-
-vi.mock("../services/firebase/firebase", () => ({
-  db: {},
+  fetchMock: vi.fn(),
 }));
 
 vi.mock("./useAuthStore", () => ({
@@ -61,12 +40,29 @@ const makeAddress = (id: string, isDefault = false): Address => ({
   isDefault,
 });
 
+const okResponse = (body: unknown = {}) =>
+  Promise.resolve({
+    ok: true,
+    status: 200,
+    json: async () => body,
+  } as Response);
+
+const errorResponse = (status: number, error?: string) =>
+  Promise.resolve({
+    ok: false,
+    status,
+    json: async () => (error ? { error } : {}),
+  } as Response);
+
+const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 describe("useAddressStore", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     authState.user = { uid: "user-1" };
     authSubscribers.clear();
-    setDocMock.mockResolvedValue(undefined);
+    fetchMock.mockImplementation(() => okResponse());
+    vi.stubGlobal("fetch", fetchMock);
     useAddressStore.setState({
       addresses: [],
       loading: false,
@@ -80,7 +76,7 @@ describe("useAddressStore", () => {
     expect(() => useAddressStore.getState().addAddress(makeInput())).toThrow(
       "You must be signed in to manage addresses",
     );
-    expect(setDocMock).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("makes the first address default and keeps only one default on add or setDefault", () => {
@@ -108,13 +104,21 @@ describe("useAddressStore", () => {
     expect(selectDefaultAddress(useAddressStore.getState())?.id).toBe(firstId);
   });
 
-  it("strips undefined optional fields before writing to Firestore", () => {
+  it("strips undefined optional fields before writing to /api/addresses", () => {
     useAddressStore
       .getState()
       .addAddress(makeInput({ addressLine2: undefined, landmark: undefined }));
 
-    expect(setDocMock).toHaveBeenCalledTimes(1);
-    const [, payload] = setDocMock.mock.calls[0];
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/addresses");
+    expect(init.method).toBe("PUT");
+
+    const payload = JSON.parse(String(init.body)) as {
+      uid: string;
+      addresses: Record<string, unknown>[];
+    };
+    expect(payload.uid).toBe("user-1");
     expect("addressLine2" in payload.addresses[0]).toBe(false);
     expect("landmark" in payload.addresses[0]).toBe(false);
   });
@@ -133,43 +137,50 @@ describe("useAddressStore", () => {
     ]);
   });
 
-  it("rolls back optimistic addresses and sets error when Firestore write fails", async () => {
+  it("rolls back optimistic addresses and sets error when API write fails", async () => {
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const initial = [makeAddress("a1", true)];
     useAddressStore.setState({ addresses: initial, error: null });
-    setDocMock.mockRejectedValueOnce(new Error("Write failed"));
+    fetchMock.mockReturnValueOnce(errorResponse(500, "Write failed"));
 
     useAddressStore.getState().addAddress(makeInput({ type: "Other" }));
-
-    await Promise.resolve();
-    await Promise.resolve();
+    await flushPromises();
 
     expect(useAddressStore.getState().addresses).toEqual(initial);
     expect(useAddressStore.getState().error).toBe("Write failed");
     errSpy.mockRestore();
   });
 
-  it("syncs addresses via onSnapshot and cleans up subscriptions", () => {
-    const unsubDoc = vi.fn();
-    let snapshotCb:
-      | ((snap: { data: () => { addresses?: Address[] } }) => void)
-      | undefined;
+  it("syncs addresses from /api/addresses and aborts in-flight fetch on cleanup", async () => {
+    const synced = [makeAddress("a1", true)];
+    let capturedSignal: AbortSignal | undefined;
+    let resolveFetch!: (value: Response) => void;
 
-    onSnapshotMock.mockImplementation((_ref, onNext) => {
-      snapshotCb = onNext;
-      return unsubDoc;
+    fetchMock.mockImplementationOnce((_url: string, init?: RequestInit) => {
+      capturedSignal = init?.signal ?? undefined;
+      return new Promise<Response>((resolve) => {
+        resolveFetch = resolve;
+      });
     });
 
     const cleanup = initAddressSync();
     expect(useAddressStore.getState().loading).toBe(true);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/addresses?uid=user-1",
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
 
-    const synced = [makeAddress("a1", true)];
-    snapshotCb?.({ data: () => ({ addresses: synced }) });
+    resolveFetch({
+      ok: true,
+      status: 200,
+      json: async () => ({ addresses: synced }),
+    } as Response);
+    await flushPromises();
 
     expect(useAddressStore.getState().addresses).toEqual(synced);
     expect(useAddressStore.getState().loading).toBe(false);
 
     cleanup();
-    expect(unsubDoc).toHaveBeenCalledTimes(1);
+    expect(capturedSignal?.aborted).toBe(true);
   });
 });

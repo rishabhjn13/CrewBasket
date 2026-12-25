@@ -1,6 +1,4 @@
 import type { FieldErrors, FieldTouched } from "./form";
-
-/** Raw values held in the signup form's state. */
 export interface SignupFormValues {
   fullName: string;
   email: string;

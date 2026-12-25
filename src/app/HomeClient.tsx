@@ -3,14 +3,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Toaster } from 'react-hot-toast';
-import type { ProductSchema } from '@/types/cart';
-import { fetchAllProducts } from '@/services/firebase/firestore';
+import type { ProductSchema } from '@/types/product';
 import { getRating, parseNumber } from '@/utils/helpers';
 import ProductDetailModal from '@/components/product/ProductDetailModal';
+import { fetchAllProducts } from '@/services/aws/products-client';
 import Hero from '@/components/Hero';
 import CategoryStrip, { type Category } from '@/components/Category';
 import TopProducts, { type ProductsStatus } from '@/components/TopProducts';
 import Navbar from '@/components/layout/Navbar';
+import { useBasketsStore } from '@/store/useBasketsStore';
+import { useBasketStore } from '@/store/useBasketStore';
+import { useAuthStore } from '@/store/useAuthStore';
 
 const TOP_COUNT = 5;
 
@@ -26,7 +29,21 @@ const HomeContent = () => {
     const [status, setStatus] = useState<ProductsStatus>('loading');
     const [selected, setSelected] = useState<ProductSchema | null>(null);
 
+    const uid = useAuthStore((s) => s.user?.uid);
+    const authLoading = useAuthStore((s) => s.loading);
+    const fetchBaskets = useBasketsStore((s) => s.fetchBaskets);
+    const setBaskets = useBasketsStore((s) => s.setBaskets);
+    const clearBasket = useBasketStore((s) => s.clearBasket);
+
     useEffect(() => {
+        if (authLoading) return;
+
+        if (!uid) {
+            setBaskets([]);
+            clearBasket();
+            return;
+        }
+
         let cancelled = false;
 
         fetchAllProducts()
@@ -40,10 +57,16 @@ const HomeContent = () => {
                 if (!cancelled) setStatus('error');
             });
 
+        void fetchBaskets(uid).catch((err) => {
+            if (!cancelled) {
+                console.error("Failed to hydrate user baskets:", err);
+            }
+        });
+
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [authLoading, clearBasket, fetchBaskets, setBaskets, uid]);
 
     const topProducts = useMemo(() => {
         const seen = new Set<string>();

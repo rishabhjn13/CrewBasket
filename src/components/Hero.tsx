@@ -20,7 +20,7 @@ import {
     Zap,
     type LucideIcon,
 } from 'lucide-react';
-import type { ProductSchema } from '@/types/cart';
+import type { ProductSchema } from '@/types/product';
 import styles from './Hero.module.css';
 
 interface HeroProps {

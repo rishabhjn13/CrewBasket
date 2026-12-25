@@ -15,7 +15,8 @@ const {
     mockToast,
     mockSignInWithEmail,
     mockSignInWithGoogle,
-    mockResetPassword,
+    mockSendPasswordReset,
+    mockFetchUserAttributes,
 } = vi.hoisted(() => ({
     mockReplace: vi.fn(),
     mockToast: {
@@ -26,7 +27,8 @@ const {
     },
     mockSignInWithEmail: vi.fn(),
     mockSignInWithGoogle: vi.fn(),
-    mockResetPassword: vi.fn(),
+    mockSendPasswordReset: vi.fn(),
+    mockFetchUserAttributes: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -49,10 +51,14 @@ vi.mock("react-hot-toast", () => ({
     default: mockToast,
 }));
 
-vi.mock("@/services/auth", () => ({
+vi.mock("@/services/aws/auth", () => ({
     signInWithEmail: mockSignInWithEmail,
     signInWithGoogle: mockSignInWithGoogle,
-    resetPassword: mockResetPassword,
+    sendPasswordReset: mockSendPasswordReset,
+}));
+
+vi.mock("aws-amplify/auth", () => ({
+    fetchUserAttributes: mockFetchUserAttributes,
 }));
 
 vi.mock("@/components/layout/AuthHeader", () => ({
@@ -65,8 +71,9 @@ const TOAST_ID = "toast-id";
 const VALID_EMAIL = "user@example.com";
 const VALID_PASSWORD = "secret123";
 
-const credential = (displayName: string | null = "Rishabh Jain") => ({
-    user: { displayName },
+const signedInResult = () => ({
+    isSignedIn: true,
+    nextStep: { signInStep: "DONE" },
 });
 
 const authError = (code: string) => Object.assign(new Error(code), { code });
@@ -97,7 +104,9 @@ describe("LoginForm", () => {
         mockReplace.mockReset();
         mockSignInWithEmail.mockReset();
         mockSignInWithGoogle.mockReset();
-        mockResetPassword.mockReset();
+        mockSendPasswordReset.mockReset();
+        mockFetchUserAttributes.mockReset();
+        mockFetchUserAttributes.mockResolvedValue({ name: "Rishabh Jain" });
         Object.values(mockToast).forEach((fn) => fn.mockReset());
         mockToast.loading.mockReturnValue(TOAST_ID);
 
@@ -239,7 +248,7 @@ describe("LoginForm", () => {
 
     describe("email login", () => {
         it("signs in with a trimmed, lowercased email and redirects after a short delay", async () => {
-            mockSignInWithEmail.mockResolvedValue(credential());
+            mockSignInWithEmail.mockResolvedValue(signedInResult());
             render(<LoginForm />);
 
             fill("  User@Example.COM  ", VALID_PASSWORD);
@@ -249,7 +258,6 @@ describe("LoginForm", () => {
             expect(mockSignInWithEmail).toHaveBeenCalledWith(
                 VALID_EMAIL,
                 VALID_PASSWORD,
-                true,
             );
 
             await waitFor(() => {
@@ -267,7 +275,8 @@ describe("LoginForm", () => {
         });
 
         it("greets without a name when the account has no display name", async () => {
-            mockSignInWithEmail.mockResolvedValue(credential(null));
+            mockSignInWithEmail.mockResolvedValue(signedInResult());
+            mockFetchUserAttributes.mockResolvedValue({});
             render(<LoginForm />);
 
             fill();
@@ -281,22 +290,21 @@ describe("LoginForm", () => {
             });
         });
 
-        it("passes the remember-this-device choice through", async () => {
-            mockSignInWithEmail.mockResolvedValue(credential());
+        it("redirects to verify when account is not confirmed", async () => {
+            mockSignInWithEmail.mockResolvedValue({
+                isSignedIn: false,
+                nextStep: { signInStep: "CONFIRM_SIGN_UP" },
+            });
             render(<LoginForm />);
-
-            fireEvent.click(getRemember());
-            expect(getRemember()).not.toBeChecked();
 
             fill();
             submit();
 
-            expect(mockSignInWithEmail).toHaveBeenCalledWith(
-                VALID_EMAIL,
-                VALID_PASSWORD,
-                false,
-            );
-            await waitFor(() => expect(mockToast.success).toHaveBeenCalled());
+            await waitFor(() => {
+                expect(mockReplace).toHaveBeenCalledWith(
+                    "/auth/verify?email=user%40example.com",
+                );
+            });
         });
 
         it("locks the form while signing in", () => {
@@ -355,10 +363,9 @@ describe("LoginForm", () => {
 
             expect(await screen.findByRole("alert")).toHaveTextContent(message);
             expect(mockToast.error).toHaveBeenCalledWith(message, { id: TOAST_ID });
-            expect(errorSpy).toHaveBeenCalledWith("[Login] Firebase login failed:", code);
+            expect(errorSpy).toHaveBeenCalledWith("[Login] Cognito login failed:", code);
             expect(mockReplace).not.toHaveBeenCalled();
 
-            // Form is usable again
             expect(getSubmit()).toBeEnabled();
             expect(getEmail()).toBeEnabled();
         });
@@ -373,7 +380,7 @@ describe("LoginForm", () => {
             expect(await screen.findByRole("alert")).toHaveTextContent(
                 "Failed to log in. Please try again.",
             );
-            expect(errorSpy).toHaveBeenCalledWith("[Login] Firebase login failed:", "unknown");
+            expect(errorSpy).toHaveBeenCalledWith("[Login] Cognito login failed:", "unknown");
         });
 
         it("clears the login error when the user edits a field", async () => {
@@ -390,7 +397,7 @@ describe("LoginForm", () => {
         });
 
         it("cancels the pending redirect if unmounted", async () => {
-            mockSignInWithEmail.mockResolvedValue(credential());
+            mockSignInWithEmail.mockResolvedValue(signedInResult());
             const { unmount } = render(<LoginForm />);
 
             fill();
@@ -430,38 +437,17 @@ describe("LoginForm", () => {
     });
 
     describe("google login", () => {
-        it("signs in with Google and redirects", async () => {
-            mockSignInWithGoogle.mockResolvedValue(credential());
+        it("initiates Google OAuth redirect", async () => {
+            mockSignInWithGoogle.mockResolvedValue(undefined);
             render(<LoginForm />);
 
             fireEvent.click(getGoogle());
 
             expect(mockToast.loading).toHaveBeenCalledWith("Opening Google...");
-            expect(mockSignInWithGoogle).toHaveBeenCalledWith(true);
-
-            await waitFor(() => {
-                expect(mockToast.success).toHaveBeenCalledWith("Welcome, Rishabh!", {
-                    id: TOAST_ID,
-                    duration: 2000,
-                });
-            });
-            await waitFor(() => {
-                expect(mockReplace).toHaveBeenCalledWith("/");
-            });
+            expect(mockSignInWithGoogle).toHaveBeenCalledTimes(1);
         });
 
-        it("passes the remember-this-device choice through", async () => {
-            mockSignInWithGoogle.mockResolvedValue(credential());
-            render(<LoginForm />);
-
-            fireEvent.click(getRemember());
-            fireEvent.click(getGoogle());
-
-            expect(mockSignInWithGoogle).toHaveBeenCalledWith(false);
-            await waitFor(() => expect(mockToast.success).toHaveBeenCalled());
-        });
-
-        it("locks the form while the Google popup is open", () => {
+        it("locks the form while Google redirect is in progress", () => {
             mockSignInWithGoogle.mockReturnValue(new Promise(() => { }));
             render(<LoginForm />);
 
@@ -485,7 +471,7 @@ describe("LoginForm", () => {
                 });
                 expect(mockToast.error).not.toHaveBeenCalled();
                 expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-                expect(getGoogle()).toBeEnabled();
+                await waitFor(() => expect(getGoogle()).toBeEnabled());
             },
         );
 
@@ -534,18 +520,18 @@ describe("LoginForm", () => {
                 "Enter your email above to reset your password.",
             );
             expect(getEmail()).toHaveFocus();
-            expect(mockResetPassword).not.toHaveBeenCalled();
+            expect(mockSendPasswordReset).not.toHaveBeenCalled();
         });
 
         it("sends a reset link to the trimmed, lowercased email", async () => {
-            mockResetPassword.mockResolvedValue(undefined);
+            mockSendPasswordReset.mockResolvedValue(undefined);
             render(<LoginForm />);
 
             fireEvent.change(getEmail(), { target: { value: "  User@Example.com " } });
             fireEvent.click(getForgot());
 
             expect(mockToast.loading).toHaveBeenCalledWith("Sending reset link...");
-            expect(mockResetPassword).toHaveBeenCalledWith(VALID_EMAIL);
+            expect(mockSendPasswordReset).toHaveBeenCalledWith(VALID_EMAIL);
 
             await waitFor(() => {
                 expect(mockToast.success).toHaveBeenCalledWith(
@@ -564,7 +550,7 @@ describe("LoginForm", () => {
             ["auth/invalid-email", "That email address looks invalid."],
             ["auth/unknown-thing", "Could not send the reset link. Please try again."],
         ])("maps %s to a friendly message and masks the email in logs", async (code, message) => {
-            mockResetPassword.mockRejectedValue(authError(code));
+            mockSendPasswordReset.mockRejectedValue(authError(code));
             render(<LoginForm />);
 
             fireEvent.change(getEmail(), { target: { value: VALID_EMAIL } });

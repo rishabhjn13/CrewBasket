@@ -78,12 +78,12 @@ describe("signup field & form validation", () => {
     );
   });
 
-  it("validates password without trimming and enforces letter + digit", () => {
+  it("validates password without trimming and enforces uppercase, lowercase, and digit", () => {
     expect(validateSignupField("password", "", true)).toBe(
       "Please create a password.",
     );
     expect(validateSignupField("password", "        ", true)).toBe(
-      "Password must include at least one letter and one number.",
+      "Password must include at least one uppercase letter.",
     );
     expect(validateSignupField("password", "Abc1234", true)).toBe(
       "Password must be at least 8 characters.",
@@ -92,10 +92,10 @@ describe("signup field & form validation", () => {
       "Password must be 128 characters or fewer.",
     );
     expect(validateSignupField("password", "onlyletters", true)).toBe(
-      "Password must include at least one letter and one number.",
+      "Password must include at least one uppercase letter.",
     );
     expect(validateSignupField("password", "12345678", true)).toBe(
-      "Password must include at least one letter and one number.",
+      "Password must include at least one uppercase letter.",
     );
     expect(validateSignupField("password", "Pass 1234", true)).toBe("");
   });
@@ -158,3 +158,4 @@ describe("signup field & form validation", () => {
     });
   });
 });
+

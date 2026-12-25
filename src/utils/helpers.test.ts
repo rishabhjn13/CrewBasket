@@ -22,7 +22,7 @@ import {
   getTopCategory,
   formatCategory,
 } from "./helpers";
-import type { ProductSchema } from "@/types/cart";
+import type { ProductSchema } from '@/types/product';
 const sampleProduct: ProductSchema = {
   id: "id-1",
   product_id: "p-1",

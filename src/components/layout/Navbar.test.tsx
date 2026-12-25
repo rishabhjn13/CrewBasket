@@ -10,19 +10,33 @@ import {
     within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CartItem } from "@/types/cart";
 import Navbar from "./Navbar";
 
 type MockUser = {
+    uid: string;
     displayName?: string | null;
     photoURL?: string | null;
 } | null;
 
+type MockBasketItem = {
+    product_id: string;
+    product_name: string;
+    discounted_price: string;
+    actual_price: string;
+    quantity: number;
+};
+
+type MockBasket = {
+    id: string;
+    name?: string;
+    items: MockBasketItem[];
+};
+
 let mockUser: MockUser = null;
-let mockCartItems: CartItem[] = [];
-let mockIsCartOpen = false;
-const mockOpenCart = vi.fn();
-const mockCloseCart = vi.fn();
+let mockBaskets: MockBasket[] = [];
+let mockIsBasketOpen = false;
+const mockOpenBasket = vi.fn();
+const mockCloseBasket = vi.fn();
 
 vi.mock("next/link", () => ({
     default: ({
@@ -61,12 +75,12 @@ vi.mock("next/image", () => ({
     ),
 }));
 
-vi.mock("../cart/CartSidebar", () => ({
+vi.mock("../basket/BasketsModal", () => ({
     default: ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) =>
         isOpen ? (
-            <div data-testid="cart-sidebar">
+            <div data-testid="baskets-modal">
                 <button type="button" onClick={onClose}>
-                    Close cart
+                    Close basket
                 </button>
             </div>
         ) : null,
@@ -77,16 +91,20 @@ vi.mock("@/store/useAuthStore", () => ({
         selector({ user: mockUser }),
 }));
 
-vi.mock("@/store/useCartStore", () => ({
-    useCartStore: () => ({
-        items: mockCartItems,
-        isCartOpen: mockIsCartOpen,
-        openCart: mockOpenCart,
-        closeCart: mockCloseCart,
+vi.mock("@/store/useBasketStore", () => ({
+    useBasketStore: () => ({
+        isBasketOpen: mockIsBasketOpen,
+        openBasket: mockOpenBasket,
+        closeBasket: mockCloseBasket,
     }),
 }));
 
-const makeItem = (overrides: Partial<CartItem> = {}): CartItem => ({
+vi.mock("@/store/useBasketsStore", () => ({
+    useBasketsStore: (selector: (state: { baskets: MockBasket[] }) => unknown) =>
+        selector({ baskets: mockBaskets }),
+}));
+
+const makeItem = (overrides: Partial<MockBasketItem> = {}): MockBasketItem => ({
     product_id: "tomato-1",
     product_name: "Fresh Tomato",
     discounted_price: "₹40",
@@ -131,10 +149,10 @@ describe("Navbar", () => {
 
     beforeEach(() => {
         mockUser = null;
-        mockCartItems = [];
-        mockIsCartOpen = false;
-        mockOpenCart.mockClear();
-        mockCloseCart.mockClear();
+        mockBaskets = [];
+        mockIsBasketOpen = false;
+        mockOpenBasket.mockClear();
+        mockCloseBasket.mockClear();
         getCurrentPositionMock.mockReset();
         // Default: location request never resolves
         getCurrentPositionMock.mockImplementation(() => { });
@@ -182,11 +200,11 @@ describe("Navbar", () => {
             );
         });
 
-        it("does not render cart or profile controls", () => {
+        it("does not render basket or profile controls", () => {
             render(<Navbar />);
 
             expect(
-                screen.queryByRole("button", { name: /^cart/i }),
+                screen.queryByRole("button", { name: /^basket/i }),
             ).not.toBeInTheDocument();
             expect(
                 screen.queryByRole("link", { name: /^account/i }),
@@ -374,6 +392,7 @@ describe("Navbar", () => {
     describe("signed-in user", () => {
         beforeEach(() => {
             mockUser = {
+                uid: "u-1",
                 displayName: "Rishabh Jain",
                 photoURL: "https://example.com/avatar.png",
             };
@@ -395,7 +414,7 @@ describe("Navbar", () => {
         });
 
         it("shows initials instead of an image when there is no photo", () => {
-            mockUser = { displayName: "Rishabh Jain", photoURL: null };
+            mockUser = { uid: "u-1", displayName: "Rishabh Jain", photoURL: null };
 
             render(<Navbar />);
 
@@ -404,7 +423,7 @@ describe("Navbar", () => {
         });
 
         it("falls back to a generic profile label without a display name", () => {
-            mockUser = { displayName: null, photoURL: null };
+            mockUser = { uid: "u-1", displayName: null, photoURL: null };
 
             render(<Navbar />);
 
@@ -413,47 +432,53 @@ describe("Navbar", () => {
             expect(screen.getAllByText("U").length).toBeGreaterThan(0);
         });
 
-        it("shows the total cart quantity and opens the cart sidebar", () => {
-            mockCartItems = [
-                makeItem({ product_id: "tomato-1", quantity: 2 }),
-                makeItem({ product_id: "spinach-1", product_name: "Palak", quantity: 3 }),
+        it("shows the total basket quantity across baskets and opens the basket modal", () => {
+            mockBaskets = [
+                {
+                    id: "b-1",
+                    items: [makeItem({ product_id: "tomato-1", quantity: 2 })],
+                },
+                {
+                    id: "b-2",
+                    items: [makeItem({ product_id: "spinach-1", product_name: "Palak", quantity: 3 })],
+                },
             ];
 
             render(<Navbar />);
 
-            const cartBtn = screen.getByRole("button", { name: "Cart, 5 items" });
-            expect(within(cartBtn).getByText("5")).toBeInTheDocument();
+            const basketBtn = screen.getByRole("button", { name: "Basket, 5 items" });
+            expect(within(basketBtn).getByText("5")).toBeInTheDocument();
 
-            fireEvent.click(cartBtn);
-            expect(mockOpenCart).toHaveBeenCalledTimes(1);
+            fireEvent.click(basketBtn);
+            expect(mockOpenBasket).toHaveBeenCalledTimes(1);
         });
 
         it("uses singular wording for a single item", () => {
-            mockCartItems = [makeItem({ quantity: 1 })];
+            mockBaskets = [{ id: "b-1", items: [makeItem({ quantity: 1 })] }];
 
             render(<Navbar />);
 
             expect(
-                screen.getByRole("button", { name: "Cart, 1 item" }),
+                screen.getByRole("button", { name: "Basket, 1 item" }),
             ).toBeInTheDocument();
         });
 
-        it("hides the cart badge when the cart is empty", () => {
+        it("hides the basket badge when the basket is empty", () => {
             render(<Navbar />);
 
-            const cartBtn = screen.getByRole("button", { name: "Cart, 0 items" });
-            expect(within(cartBtn).queryByText("0")).not.toBeInTheDocument();
+            const basketBtn = screen.getByRole("button", { name: "Basket, 0 items" });
+            expect(within(basketBtn).queryByText("0")).not.toBeInTheDocument();
         });
 
-        it("renders the cart sidebar when open and closes it through the store", () => {
-            mockIsCartOpen = true;
+        it("renders the basket modal when open and closes it through the store", () => {
+            mockIsBasketOpen = true;
 
             render(<Navbar />);
 
-            expect(screen.getByTestId("cart-sidebar")).toBeInTheDocument();
+            expect(screen.getByTestId("baskets-modal")).toBeInTheDocument();
 
-            fireEvent.click(screen.getByRole("button", { name: /close cart/i }));
-            expect(mockCloseCart).toHaveBeenCalledTimes(1);
+            fireEvent.click(screen.getByRole("button", { name: /close basket/i }));
+            expect(mockCloseBasket).toHaveBeenCalledTimes(1);
         });
     });
 
@@ -561,9 +586,9 @@ describe("Navbar", () => {
             );
         });
 
-        it("shows cart and profile for signed-in users, and opening the cart closes the drawer", () => {
-            mockUser = { displayName: "Rishabh Jain", photoURL: null };
-            mockCartItems = [makeItem({ quantity: 4 })];
+        it("shows basket and profile for signed-in users, and opening the basket closes the drawer", () => {
+            mockUser = { uid: "u-1", displayName: "Rishabh Jain", photoURL: null };
+            mockBaskets = [{ id: "b-1", items: [makeItem({ quantity: 4 })] }];
 
             render(<Navbar />);
 
@@ -577,9 +602,9 @@ describe("Navbar", () => {
                 "/dashboard",
             );
 
-            fireEvent.click(drawer.getByRole("button", { name: /view cart/i }));
+            fireEvent.click(drawer.getByRole("button", { name: /view basket/i }));
 
-            expect(mockOpenCart).toHaveBeenCalledTimes(1);
+            expect(mockOpenBasket).toHaveBeenCalledTimes(1);
             expect(toggle).toHaveAttribute("aria-expanded", "false");
         });
 

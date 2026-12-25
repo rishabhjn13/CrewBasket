@@ -1,49 +1,47 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import styles from './ProductCard.module.css';
-import { ProductSchema } from '../../types/cart';
-import { useCartStore } from '@/store/useCartStore';
+import type { Basket } from '@/types/basket';
+import { toBasketItem } from '@/types/basket';
+import type { ProductSchema } from '@/types/product';
+import { useBasketsStore } from '@/store/useBasketsStore';
+import { useAuthStore } from '@/store/useAuthStore';
+import { Menu, ShoppingBasket } from 'lucide-react';
+import { parseNumber, formatCategory, formatCount, formatPrice } from '@/utils/helpers';
+import { useBasketStore } from '@/store/useBasketStore';
 
 interface ProductCardProps {
     product: ProductSchema;
-    onAddToCart?: (productId: string) => void;
+    onAddToBasket?: (productId: string) => void;
     /** Called when the image or title is clicked, e.g. to open the detail modal */
     onOpen?: (product: ProductSchema) => void;
 }
 
 const DELIVERY_ETA = '8 mins';
 
-/** "₹1,099", "24,269", "64%" -> 1099, 24269, 64 (NaN if there is no number) */
-const parseNumber = (value: string | number | null | undefined): number => {
-    if (value === null || value === undefined) return NaN;
-    const cleaned = String(value).replace(/[^0-9.]/g, '');
-    return cleaned ? Number(cleaned) : NaN;
-};
 
-const formatPrice = (value: number) => `₹${value.toLocaleString('en-IN')}`;
 
-const formatCount = (count: number) =>
-    count >= 1000 ? `${(count / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(count);
-
-/** "Computers&Accessories|Cables|USBCables" -> "USB Cables" (last segment, spaced out) */
-const formatCategory = (category: string) => {
-    const last = category?.split('|').pop()?.trim() ?? '';
-    return last.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\s*&\s*/g, ' & ');
-};
-
-const ProductCard: React.FC<ProductCardProps> = ({ product, onOpen }) => {
+const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToBasket, onOpen }) => {
     const [added, setAdded] = useState(false);
     const [wishlisted, setWishlisted] = useState(false);
     const [imageFailed, setImageFailed] = useState(false);
-    const { addItem } = useCartStore();
+    const [menuOpen, setMenuOpen] = useState(false);
+    const [addToOpen, setAddToOpen] = useState(false);
+    const [addedBasketLabel, setAddedBasketLabel] = useState<string | null>(null);
+
+    const baskets = useBasketsStore((state) => state.baskets);
+    const addItem = useBasketStore((state) => state.addItem)
+    const addItemToBasket = useBasketsStore((state) => state.addItem);
+    // const fetchBaskets = useBasketsStore((state) => state.fetchBaskets);
+    const isLoadingBaskets = useBasketsStore((state) => state.isLoading);
+    const currentUid = useAuthStore((state) => state.user?.uid);
 
     const price = parseNumber(product.discounted_price);
     const mrp = parseNumber(product.actual_price);
     const hasPrice = !Number.isNaN(price);
     const hasDiscount = hasPrice && !Number.isNaN(mrp) && price < mrp;
 
-    // Prefer the stored percentage, fall back to computing it from the prices
     const storedDiscount = parseNumber(product.discount_percentage);
     const discountPercentage = hasDiscount
         ? Number.isNaN(storedDiscount)
@@ -58,17 +56,76 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onOpen }) => {
 
     const categoryLabel = formatCategory(product.category);
     const subtitle = product.about_product?.trim();
+    const menuWrapRef = useRef<HTMLDivElement>(null);
 
-    const handleAddToCart = (event: React.MouseEvent) => {
-        event.stopPropagation(); // ADD must not open the details
-        addItem(product);
+    useEffect(() => {
+        if (!menuOpen) return;
+
+        const handleOutsideClick = (event: MouseEvent) => {
+            if (
+                menuWrapRef.current &&
+                !menuWrapRef.current.contains(event.target as Node)
+            ) {
+                setAddToOpen(false);
+                setMenuOpen(false);
+            }
+        };
+
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setAddToOpen(false);
+                setMenuOpen(false);
+            }
+        };
+
+        document.addEventListener('mousedown', handleOutsideClick);
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('mousedown', handleOutsideClick);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [menuOpen]);
+
+    const handleAddToBasket = (event: React.MouseEvent<HTMLButtonElement>) => {
+        event.stopPropagation();
+        addItem(toBasketItem(product));
+        onAddToBasket?.(product.product_id);
         setAdded(true);
         setTimeout(() => setAdded(false), 1800);
     };
 
+    const handleToggleMenu = (event: React.MouseEvent) => {
+        event.stopPropagation();
+        setMenuOpen((prev) => {
+            const next = !prev;
+            if (!next) setAddToOpen(false);
+            return next;
+        });
+    };
+
+    const handleToggleAddTo = (event: React.MouseEvent) => {
+        event.stopPropagation();
+        const nextOpen = !addToOpen;
+        setAddToOpen(nextOpen);
+        if (nextOpen && currentUid) {
+            // void fetchBaskets(currentUid);
+        }
+    };
+
+    const handleSelectBasket = (event: React.MouseEvent, basket: Basket) => {
+        event.stopPropagation();
+        if (basket.status !== 'open') return;
+        const actorUid = currentUid ?? basket.ownerUid;
+        void addItemToBasket(basket.id, toBasketItem(product), actorUid);
+        onAddToBasket?.(product.product_id);
+        setAddedBasketLabel(basket.name);
+        setAddToOpen(false);
+        setMenuOpen(false);
+        setTimeout(() => setAddedBasketLabel(null), 1800);
+    };
+
     const openDetails = () => onOpen?.(product);
 
-    // Keyboard support for the title (Enter or Space opens the details)
     const handleTitleKeyDown = (event: React.KeyboardEvent<HTMLHeadingElement>) => {
         if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
@@ -77,7 +134,16 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onOpen }) => {
     };
 
     return (
-        <article className={styles.card} onClick={openDetails}>
+        <article
+            className={styles.card}
+            onClick={() => {
+                if (menuOpen) {
+                    setAddToOpen(false);
+                    setMenuOpen(false);
+                }
+                openDetails();
+            }}
+        >
             {/* Media frame */}
             <div className={styles.media}>
                 {product.img_link && !imageFailed ? (
@@ -91,7 +157,9 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onOpen }) => {
                         onError={() => setImageFailed(true)}
                     />
                 ) : (
-                    <div className={styles.placeholder} aria-hidden="true">🛒</div>
+                    <div className={styles.placeholder} aria-hidden="true">
+                        <ShoppingBasket size={56} />
+                    </div>
                 )}
 
                 {/* Top-left: ETA + discount */}
@@ -151,7 +219,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onOpen }) => {
                 </div>
             )}
 
-            {/* Title + subtitle (keyboard users open details with Enter or Space on the title) */}
+            {/* Title + subtitle */}
             <div className={styles.info}>
                 <h3
                     className={styles.name}
@@ -162,29 +230,138 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onOpen }) => {
                     {product.product_name}
                 </h3>
                 {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
+                {addedBasketLabel && (
+                    <p className={styles.basketFeedback} role="status">
+                        Added to {addedBasketLabel}
+                    </p>
+                )}
             </div>
 
-            {/* Price + CTA */}
+            {/* Price + CTA + Hamburger menu */}
             <div className={styles.footer}>
                 <div className={styles.priceBlock}>
                     <div className={styles.priceRow}>
                         <span className={styles.price}>
                             {hasPrice ? formatPrice(price) : product.discounted_price}
                         </span>
-                        {hasDiscount && <span className={styles.mrp}>{formatPrice(mrp)}</span>}
                     </div>
-                    {hasDiscount && <span className={styles.save}>Save {formatPrice(savings)}</span>}
+                    {hasDiscount && (
+                        <div className={styles.mrpBlock}>
+                            <span className={styles.mrp}>{formatPrice(mrp)}</span>
+                            <span className={styles.save}>Save {formatPrice(savings)}</span>
+                        </div>
+                    )}
                 </div>
 
-                <button
-                    type="button"
-                    className={`${styles.addBtn} ${added ? styles.addBtnAdded : ''}`}
-                    onClick={handleAddToCart}
-                    aria-label={`Add ${product.product_name} to cart`}
-                >
-                    <span>{added ? 'ADDED' : 'ADD'}</span>
-                    <span className={styles.addIcon} aria-hidden="true">{added ? '✓' : '+'}</span>
-                </button>
+                <div className={styles.actionsGroup} onClick={(e) => e.stopPropagation()}>
+                    <button
+                        type="button"
+                        className={`${styles.addBtn} ${added ? styles.addBtnAdded : ''}`}
+                        onClick={handleAddToBasket}
+                        aria-label={`Add ${product.product_name} to basket`}
+                    >
+                        <span>{added ? 'ADDED' : 'ADD'}</span>
+                        <span className={styles.addIcon} aria-hidden="true">{added ? '✓' : '+'}</span>
+                    </button>
+
+                    <div className={styles.menuWrap} ref={menuWrapRef}>
+                        <button
+                            type="button"
+                            className={styles.hamburgerBtn}
+                            onClick={handleToggleMenu}
+                            aria-label={`More options for ${product.product_name}`}
+                            aria-expanded={menuOpen}
+                            aria-haspopup="menu"
+                        >
+                            <Menu size={16} strokeWidth={2.2} aria-hidden="true" />
+                        </button>
+
+                        {menuOpen && (
+                            <div
+                                className={styles.menuDropdown}
+                                role="menu"
+                                aria-label="Product actions"
+                            >
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    className={styles.menuOption}
+                                    onClick={handleToggleAddTo}
+                                    aria-expanded={addToOpen}
+                                >
+                                    <span>Add to</span>
+                                    <span aria-hidden="true">›</span>
+                                </button>
+
+                                {onOpen && (
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        className={styles.menuOption}
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            setAddToOpen(false);
+                                            setMenuOpen(false);
+                                            openDetails();
+                                        }}
+                                    >
+                                        View details
+                                    </button>
+                                )}
+
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    className={styles.menuOption}
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setWishlisted((value) => !value);
+                                        setAddToOpen(false);
+                                        setMenuOpen(false);
+                                    }}
+                                >
+                                    {wishlisted ? 'Remove wishlist' : 'Save to wishlist'}
+                                </button>
+
+                                {addToOpen && (
+                                    <div
+                                        className={styles.adjacentBasketsMenu}
+                                        role="menu"
+                                        aria-label="Choose basket"
+                                        onClick={(e) => e.stopPropagation()}
+                                    >
+                                        {isLoadingBaskets && baskets.length === 0 ? (
+                                            <p className={styles.emptyBasketsMsg}>Loading baskets…</p>
+                                        ) : baskets.length > 0 ? (
+                                            baskets.map((basket) => {
+                                                const isOpen = basket.status === 'open';
+                                                return (
+                                                    <button
+                                                        key={basket.id}
+                                                        type="button"
+                                                        role="menuitem"
+                                                        className={styles.basketChoiceBtn}
+                                                        disabled={!isOpen}
+                                                        onClick={(e) => handleSelectBasket(e, basket)}
+                                                    >
+                                                        <span className={styles.basketChoiceName}>
+                                                            {basket.name}
+                                                        </span>
+                                                        <span className={styles.basketChoiceMeta}>
+                                                            {isOpen ? basket.kind : basket.status}
+                                                        </span>
+                                                    </button>
+                                                );
+                                            })
+                                        ) : (
+                                            <p className={styles.emptyBasketsMsg}>No baskets available</p>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                </div>
             </div>
         </article>
     );

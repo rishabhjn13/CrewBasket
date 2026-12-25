@@ -1,10 +1,6 @@
 import { create } from "zustand";
-import { doc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
-import { db } from "../services/firebase/firebase";
 import { useAuthStore } from "./useAuthStore";
 import type { Address, AddressInput } from "@/types/address";
-
-const COLLECTION = "user_addresses";
 
 interface AddressState {
   addresses: Address[];
@@ -22,28 +18,39 @@ const newId = () =>
     ? crypto.randomUUID()
     : `addr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
-/** Firestore rejects `undefined` values, so strip them before writing */
+/** JSON serialization strips `undefined` fields before sending JSON to `/api/addresses` */
 const stripUndefined = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
 /**
  * Optimistically updates the store, then writes the full list to
- * user_addresses/{uid}. If the write fails, the previous list is restored
- * and `error` is set.
+ * `/api/addresses` -> `user_addresses` ({ uid }). If the write fails,
+ * the previous list is restored and `error` is set.
  */
 const commit = (next: Address[]) => {
   const uid = useAuthStore.getState().user?.uid;
   if (!uid) throw new Error("You must be signed in to manage addresses");
 
   const prev = useAddressStore.getState().addresses;
+  const cleaned = stripUndefined(next);
   useAddressStore.setState({ addresses: next, error: null });
 
-  setDoc(doc(db, COLLECTION, uid), {
-    addresses: stripUndefined(next),
-    updatedAt: serverTimestamp(),
-  }).catch((err: Error) => {
-    console.error("Failed to save addresses:", err);
-    useAddressStore.setState({ addresses: prev, error: err.message });
-  });
+  fetch("/api/addresses", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ uid, addresses: cleaned }),
+  })
+    .then(async (res) => {
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(
+          data?.error || `Failed to save addresses (${res.status})`,
+        );
+      }
+    })
+    .catch((err: Error) => {
+      console.error("Failed to save addresses:", err);
+      useAddressStore.setState({ addresses: prev, error: err.message });
+    });
 };
 
 /**
@@ -51,8 +58,6 @@ const commit = (next: Address[]) => {
  * - the first address is always the default
  * - only one default at a time
  * - deleting the default promotes the first remaining address
- *
- * Data lives in Firestore at user_addresses/{uid} -> { addresses: Address[] }
  */
 export const useAddressStore = create<AddressState>()((_set, get) => ({
   addresses: [],
@@ -97,46 +102,60 @@ export const useAddressStore = create<AddressState>()((_set, get) => ({
 }));
 
 /**
- * Keeps the store in sync with the signed-in user's Firestore document.
+ * Keeps the store in sync with the signed-in user's DynamoDB address record.
  * Call once at app startup (next to initializeAuth) and call the returned
  * function on cleanup.
  */
 export const initAddressSync = () => {
-  let unsubDoc: (() => void) | null = null;
   let currentUid: string | null = null;
+  let activeController: AbortController | null = null;
 
-  const attach = (uid: string | null) => {
+  const syncForUid = (uid: string | null) => {
     if (uid === currentUid) return;
-    unsubDoc?.();
-    unsubDoc = null;
     currentUid = uid;
+    activeController?.abort();
+    activeController = null;
 
     if (!uid) {
       useAddressStore.setState({ addresses: [], loading: false, error: null });
       return;
     }
 
-    useAddressStore.setState({ loading: true });
-    unsubDoc = onSnapshot(
-      doc(db, COLLECTION, uid),
-      (snap) => {
-        const data = snap.data();
+    const controller = new AbortController();
+    activeController = controller;
+    useAddressStore.setState({ loading: true, error: null });
+
+    fetch(`/api/addresses?uid=${encodeURIComponent(uid)}`, {
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(
+            data?.error || `Failed to load addresses (${res.status})`,
+          );
+        }
+        if (currentUid !== uid) return;
         useAddressStore.setState({
-          addresses: (data?.addresses as Address[] | undefined) ?? [],
+          addresses: Array.isArray(data.addresses) ? data.addresses : [],
           loading: false,
           error: null,
         });
-      },
-      (err) => useAddressStore.setState({ loading: false, error: err.message }),
-    );
+      })
+      .catch((err: Error) => {
+        if (err.name === "AbortError" || currentUid !== uid) return;
+        useAddressStore.setState({ loading: false, error: err.message });
+      });
   };
 
-  attach(useAuthStore.getState().user?.uid ?? null);
-  const unsubAuth = useAuthStore.subscribe((s) => attach(s.user?.uid ?? null));
+  syncForUid(useAuthStore.getState().user?.uid ?? null);
+  const unsubAuth = useAuthStore.subscribe((s) =>
+    syncForUid(s.user?.uid ?? null),
+  );
 
   return () => {
     unsubAuth();
-    unsubDoc?.();
+    activeController?.abort();
   };
 };
 
