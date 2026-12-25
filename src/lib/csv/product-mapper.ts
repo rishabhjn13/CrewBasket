@@ -1,4 +1,4 @@
-import type { ProductSchema } from "@/types/basket";
+import type { ProductSchema } from "@/types/product";
 
 export type ProductDoc = ProductSchema & Record<string, string>;
 

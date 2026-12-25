@@ -1,4 +1,4 @@
-import type { ProductSchema } from "@/types/basket";
+import type { ProductSchema } from '@/types/product';
 
 export async function fetchAllProducts(): Promise<ProductSchema[]> {
   const res = await fetch("/api/products", { cache: "no-store" });

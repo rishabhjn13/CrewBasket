@@ -2,7 +2,7 @@
 import React from "react";
 import { act, cleanup, fireEvent, render, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ProductSchema } from "@/types/basket";
+import type { ProductSchema } from '@/types/product';
 import ProductDetailModal from "./ProductDetailModal";
 
 const { mockAddItem, mockToastSuccess, mockToastError } = vi.hoisted(() => ({

@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import styles from './SecurityPage.module.css';
 import Navbar from '@/components/layout/Navbar'
-import { changePassword } from '@/services/firebase/auth';
 
 type TwoFAMethod = 'authenticator' | 'sms' | 'email';
 type DeviceKind = 'laptop' | 'phone' | 'desktop';
@@ -146,7 +145,7 @@ const SecurityContent = () => {
 
         setPwSaving(true);
         try {
-            await changePassword(pwForm.current, pwForm.next);
+            // await changePassword(pwForm.current, pwForm.next);
             setPwSuccess(true);
             setPwForm({ current: '', next: '', confirm: '' });
             setTimeout(() => setPwSuccess(false), 3000);

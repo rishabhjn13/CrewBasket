@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { ArrowRight, Flame, Info } from 'lucide-react';
-import type { ProductSchema } from '@/types/basket';
+import type { ProductSchema } from '@/types/product';
 import ProductCard from '@/components/product/ProductCard';
 import styles from './TopProducts.module.css';
 
