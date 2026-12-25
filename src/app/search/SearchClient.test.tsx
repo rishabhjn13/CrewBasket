@@ -8,7 +8,7 @@ import {
     within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ProductSchema } from "@/types/basket";
+import type { ProductSchema } from "@/types/product";
 import SearchClient from "./SearchClient";
 
 const { mockFetchAllProducts, mockReplace } = vi.hoisted(() => ({
@@ -282,7 +282,7 @@ describe("SearchClient", () => {
             const { view } = await renderLoaded();
 
             expect(
-                view.getByRole("heading", { level: 1, name: "Find your groceries" }),
+                view.getByRole("heading", { level: 1, name: "Find your needs" }),
             ).toBeInTheDocument();
             expect(view.getByText(/search 3 products/i)).toBeInTheDocument();
         });

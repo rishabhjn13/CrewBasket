@@ -7,6 +7,12 @@ import { useBasketsStore } from '@/store/useBasketsStore';
 import BasketDetailClient from './BasketDetailClient';
 
 const mockPush = vi.fn();
+const mockInitializeBasket = vi.fn();
+
+const mockBasketStoreState = {
+    activeBasketId: null as string | null,
+    initializeBasket: mockInitializeBasket,
+};
 
 vi.mock('next/link', () => ({
     default: ({
@@ -24,12 +30,39 @@ vi.mock('next/navigation', () => ({
     useRouter: () => ({ push: mockPush }),
 }));
 
-vi.mock('@/store/useBasketStore', () => ({
-    parsePrice: (value: string | number) => {
-        const cleaned = String(value).replace(/[^0-9.]/g, '');
-        return cleaned ? Number(cleaned) : 0;
-    },
+vi.mock('@/store/useAuthStore', () => ({
+    useAuthStore: (selector: (state: { user: null }) => unknown) =>
+        selector({ user: null }),
 }));
+
+vi.mock('@/store/useBasketStore', () => {
+    const useBasketStore = Object.assign(
+        (selector: (state: typeof mockBasketStoreState) => unknown) =>
+            selector(mockBasketStoreState),
+        {
+            getState: () => mockBasketStoreState,
+            setState: (
+                partial:
+                    | Partial<typeof mockBasketStoreState>
+                    | ((state: typeof mockBasketStoreState) => Partial<typeof mockBasketStoreState>),
+            ) => {
+                const next =
+                    typeof partial === 'function'
+                        ? partial(mockBasketStoreState)
+                        : partial;
+                Object.assign(mockBasketStoreState, next);
+            },
+        },
+    );
+
+    return {
+        parsePrice: (value: string | number) => {
+            const cleaned = String(value).replace(/[^0-9.]/g, '');
+            return cleaned ? Number(cleaned) : 0;
+        },
+        useBasketStore,
+    };
+});
 
 const me: BasketMember = { uid: 'u1', displayName: 'Rishabh Jain' };
 const friend: BasketMember = { uid: 'u2', displayName: 'Navya Pandey' };
@@ -63,6 +96,8 @@ const seed = (basket: Basket) => useBasketsStore.setState({ baskets: [basket] })
 describe('BasketDetailClient', () => {
     beforeEach(() => {
         useBasketsStore.setState({ baskets: [] });
+        mockBasketStoreState.activeBasketId = null;
+        mockInitializeBasket.mockReset();
         mockPush.mockClear();
     });
 
@@ -164,7 +199,7 @@ describe('BasketDetailClient', () => {
         seed(makeBasket({ status: 'ordered' }));
         render(<BasketDetailClient basketId="b1" />);
 
-        expect(screen.getByText('Order placed')).toBeInTheDocument();
+        expect(screen.getByText(/order placed/i)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Increase quantity' })).toBeDisabled();
         expect(screen.getByRole('button', { name: 'Remove Desi Tomatoes' })).toBeDisabled();
         expect(screen.getByRole('button', { name: /proceed to checkout/i })).toBeDisabled();

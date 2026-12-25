@@ -13,7 +13,7 @@ const REGION =
   process.env.NEXT_PUBLIC_AWS_REGION ||
   "ap-southeast-2";
 const TABLE_NAME = process.env.DYNAMODB_BASKETS_TABLE || "crewbasket_data";
-const GSI1_NAME = "GSI1";
+const GSI1_NAME = "GST1";
 
 const docClient = DynamoDBDocumentClient.from(
   new DynamoDBClient({ region: REGION }),
@@ -99,12 +99,20 @@ export async function POST(req: Request) {
     const now = new Date().toISOString();
     const pk = `BASKET#${basketId}`;
 
+    const inviteCode =
+      type === "shared"
+        ? typeof body?.inviteCode === "string" && body.inviteCode.trim()
+          ? body.inviteCode.trim().toUpperCase()
+          : crypto.randomBytes(3).toString("hex").toUpperCase()
+        : undefined;
+
     const metaItem = {
       PK: pk,
       SK: "META",
       basketId,
       name,
       type,
+      ...(inviteCode ? { inviteCode } : {}),
       ownerUid: uid,
       createdAt: now,
       updatedAt: now,

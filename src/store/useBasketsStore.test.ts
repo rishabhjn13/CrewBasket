@@ -2,11 +2,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BasketItem } from "@/types/basket";
 import type { BasketMember } from "@/types/basket";
-import {
-  DELIVERY_FEE,
-  summarizeBasket,
-  useBasketsStore,
-} from "./useBasketsStore";
+import { summarizeBasket, useBasketsStore } from "./useBasketsStore";
+import { DELIVERY_FEE } from "@/lib/configs/checkout";
 
 const owner: BasketMember = { uid: "u1", displayName: "Rishabh" };
 const friend: BasketMember = { uid: "u2", displayName: "Navya" };
@@ -22,17 +19,43 @@ const tomatoes: BasketItem = {
 
 const getState = () => useBasketsStore.getState();
 
-const mockFetchOk = (payload: unknown = { ok: true }) =>
-  vi.fn().mockResolvedValue({
-    ok: true,
-    status: 200,
-    json: async () => payload,
+const mockFetchByUrl = (itemsPayload: BasketItem[] = [tomatoes]) =>
+  vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.startsWith("/api/baskets?")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          baskets: [
+            {
+              basketId: "bsk_1",
+              name: "Kitchen",
+              type: "solo",
+              ownerUid: "u1",
+            },
+          ],
+        }),
+      };
+    }
+    if (url.includes("/api/baskets/bsk_1/items")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ items: itemsPayload }),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true }),
+    };
   });
 
 describe("useBasketsStore", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-    vi.stubGlobal("fetch", mockFetchOk());
+    vi.stubGlobal("fetch", mockFetchByUrl([]));
     useBasketsStore.setState({ baskets: [], isLoading: false, error: null });
   });
 
@@ -71,39 +94,16 @@ describe("useBasketsStore", () => {
   });
 
   it("fetches user baskets and basket items from API", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValueOnce({
-          ok: true,
-          status: 200,
-          json: async () => ({
-            baskets: [
-              {
-                basketId: "bsk_1",
-                name: "Kitchen",
-                type: "solo",
-                ownerUid: "u1",
-              },
-            ],
-          }),
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          status: 200,
-          json: async () => ({
-            items: [tomatoes],
-          }),
-        }),
-    );
+    vi.stubGlobal("fetch", mockFetchByUrl([tomatoes]));
 
     await getState().fetchBaskets("u1");
     expect(getState().baskets).toHaveLength(1);
     expect(getState().baskets[0].id).toBe("bsk_1");
 
     await getState().fetchBasketItems("bsk_1", "u1");
-    expect(getState().getBasket("bsk_1")?.items).toEqual([tomatoes]);
+    expect(getState().getBasket("bsk_1")?.items).toEqual([
+      { ...tomatoes, addedByUid: "u1" },
+    ]);
   });
 
   it("adds members only to shared baskets and ignores duplicates", async () => {
@@ -217,7 +217,7 @@ describe("useBasketsStore", () => {
       { name: "Weekly", kind: "solo" },
       owner,
     );
-    getState().deleteBasket(basket.id);
+    await getState().deleteBasket(basket.id);
     expect(getState().baskets).toHaveLength(0);
   });
 });
@@ -243,7 +243,7 @@ describe("summarizeBasket", () => {
 
     expect(summary.subtotal).toBe(120);
     expect(summary.deliveryFee).toBe(DELIVERY_FEE);
-    expect(summary.total).toBe(149);
+    expect(summary.total).toBe(120 + DELIVERY_FEE);
     expect(summary.amountToFreeDelivery).toBe(379);
   });
 

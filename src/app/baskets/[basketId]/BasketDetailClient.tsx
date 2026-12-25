@@ -33,10 +33,10 @@ const initials = (name: string) =>
 
 const ItemImage: React.FC<{ src?: string; alt: string }> = ({ src, alt }) => {
     const [failed, setFailed] = useState(false);
-
+    console.log("Src is:", src);
     if (!src || failed) {
         return <ShoppingBasket size={28} strokeWidth={1.8} aria-hidden="true" />;
-    }
+    } 
 
     return (
         // eslint-disable-next-line @next/next/no-img-element

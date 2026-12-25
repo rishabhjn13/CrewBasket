@@ -484,7 +484,7 @@ describe("SignupForm", () => {
     });
 
     describe("signing up", () => {
-        it("creates the account, sends verification code, and redirects to verify-email", async () => {
+        it("creates the account, sends verification code, and redirects to verify", async () => {
             render(<SignupForm />);
 
             fillValid();
@@ -517,7 +517,7 @@ describe("SignupForm", () => {
 
             await waitFor(() => {
                 expect(mockRouter.replace).toHaveBeenCalledWith(
-                    "/auth/verify-email?email=john%40example.com",
+                    "/auth/verify?email=john%40example.com",
                 );
             });
         });

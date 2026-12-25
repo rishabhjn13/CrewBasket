@@ -122,6 +122,7 @@ export const summarizeBasket = (basket: Basket): BasketSummary => {
     amountToFreeDelivery: Math.max(0, FREE_DELIVERY_THRESHOLD - safeSubtotal),
   };
 };
+
 const patchBasket = (
   baskets: Basket[],
   id: string,
@@ -248,6 +249,7 @@ export const useBasketsStore = create<BasketsState>((set, get) => ({
           uid: owner.uid,
           name: basket.name,
           type: kind,
+          inviteCode: basket.inviteCode,
         }),
       });
       if (!res.ok) throw new Error(`Failed to create basket (${res.status})`);
@@ -255,7 +257,10 @@ export const useBasketsStore = create<BasketsState>((set, get) => ({
       const saved = data.basket
         ? {
             ...mapBasketFromApi(data.basket, owner),
-            inviteCode: basket.inviteCode,
+            inviteCode:
+              typeof data.basket.inviteCode === "string"
+                ? data.basket.inviteCode
+                : basket.inviteCode,
           }
         : basket;
 
@@ -273,36 +278,115 @@ export const useBasketsStore = create<BasketsState>((set, get) => ({
     }
   },
 
+  joinBasketByCode: async (inviteCode, member) => {
+    const normalized = inviteCode.trim().toUpperCase();
+    if (!normalized) {
+      throw new Error("Enter an invite code.");
+    }
+
+    set({ error: null });
+
+    const res = await fetch("/api/baskets/join", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        uid: member.uid,
+        displayName: member.displayName,
+        inviteCode: normalized,
+      }),
+    });
+
+    if (!res.ok) {
+      const payload = (await res.json().catch(() => null)) as {
+        error?: string;
+      } | null;
+      const message =
+        payload?.error ||
+        (res.status === 404
+          ? "Invalid or expired invite code"
+          : `Failed to join basket (${res.status})`);
+      set({ error: message });
+      throw new Error(message);
+    }
+
+    const data = (await res.json()) as { basket?: Record<string, unknown> };
+    if (!data.basket) {
+      throw new Error("Basket data missing in response");
+    }
+
+    const joined = mapBasketFromApi(data.basket, member);
+    const exists = get().baskets.some((b) => b.id === joined.id);
+
+    set((state) => ({
+      baskets: exists
+        ? state.baskets.map((b) =>
+            b.id === joined.id ? { ...b, ...joined } : b,
+          )
+        : [joined, ...state.baskets],
+      error: null,
+    }));
+
+    useBasketStore.getState().setActiveBasket(joined.id, member.uid);
+    await get().fetchBasketItems(joined.id, member.uid);
+    return joined;
+  },
+
   deleteBasket: async (id, actorUid) => {
     const prevBaskets = get().baskets;
     const target = prevBaskets.find((b) => b.id === id);
     const uid = actorUid ?? target?.ownerUid;
 
+    const basketStore = useBasketStore.getState();
+    const wasActive = basketStore.activeBasketId === id;
+    const prevActiveBasketId = basketStore.activeBasketId;
+    const prevItems = basketStore.items;
+
     const nextBaskets = prevBaskets.filter((basket) => basket.id !== id);
     set({ baskets: nextBaskets, error: null });
 
-    if (useBasketStore.getState().activeBasketId === id) {
-      const nextActive = nextBaskets[0]?.id ?? null;
-      useBasketStore.getState().setActiveBasket(nextActive);
-      useBasketStore.setState({
-        items: nextBaskets[0]?.items ?? [],
-      });
+    if (wasActive) {
+      const nextActive = nextBaskets[0] ?? null;
+      basketStore.setActiveBasket(nextActive?.id ?? null);
+      useBasketStore.setState({ items: nextActive?.items ?? [] });
     }
 
-    if (!uid) return;
+    if (!uid) {
+      set({
+        baskets: prevBaskets,
+        error: "Missing user ID to delete basket",
+      });
+      if (wasActive) {
+        basketStore.setActiveBasket(prevActiveBasketId);
+        useBasketStore.setState({ items: prevItems });
+      }
+      return;
+    }
+
     try {
       const res = await fetch(
         `/api/baskets/${encodeURIComponent(id)}?uid=${encodeURIComponent(uid)}`,
         { method: "DELETE" },
       );
+
       if (!res.ok && res.status !== 404) {
-        throw new Error(`Failed to delete basket (${res.status})`);
+        const payload = (await res.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        const fallback =
+          res.status === 403
+            ? "Only the basket owner can delete this basket"
+            : `Failed to delete basket (${res.status})`;
+        throw new Error(payload?.error || fallback);
       }
     } catch (err) {
       set({
         baskets: prevBaskets,
         error: err instanceof Error ? err.message : "Failed to delete basket",
       });
+      if (wasActive) {
+        basketStore.setActiveBasket(prevActiveBasketId);
+        useBasketStore.setState({ items: prevItems });
+      }
     }
   },
 

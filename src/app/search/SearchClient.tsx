@@ -19,7 +19,7 @@ import Navbar from '@/components/layout/Navbar';
 import ProductCard from '../../components/product/ProductCard';
 import styles from './Search.module.css';
 import { fetchAllProducts } from '@/services/aws/products-client';
-import { ProductSchema } from '@/types/basket';
+import { ProductSchema } from '@/types/product';
 import LoadingSpinner from '../../components/ui/LoadingSpinner';
 import ProductDetailModal from '../../components/product/ProductDetailModal';
 import { formatCategory, getPrice, getRating, getTopCategory } from '@/utils/helpers';
@@ -250,7 +250,7 @@ export default function SearchClient() {
             <main className={styles.page}>
                 <header className={styles.hero}>
                     <div className={styles.heroInner}>
-                        <h1 className={styles.heroTitle}>Find your groceries</h1>
+                        <h1 className={styles.heroTitle}>Find your needs</h1>
                         <p className={styles.heroSubtitle}>
                             {allProducts.length > 0
                                 ? `Search ${allProducts.length} products, from fresh produce to pantry staples.`

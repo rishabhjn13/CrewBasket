@@ -1,17 +1,6 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BasketItem } from "@/types/basket";
-
-const { fetchUserBasketMock, saveUserBasketMock } = vi.hoisted(() => ({
-  fetchUserBasketMock: vi.fn(),
-  saveUserBasketMock: vi.fn(),
-}));
-
-vi.mock("@/services/basket", () => ({
-  fetchUserBasket: fetchUserBasketMock,
-  saveUserBasket: saveUserBasketMock,
-}));
-
 import { parsePrice, useBasketStore } from "./useBasketStore";
 
 const sampleItem: BasketItem = {
@@ -22,6 +11,8 @@ const sampleItem: BasketItem = {
   quantity: 2,
   img_link: "/spinach.jpg",
 };
+
+const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("parsePrice", () => {
   it("parses numeric strings, currency symbols, and invalid inputs safely", () => {
@@ -34,15 +25,27 @@ describe("parsePrice", () => {
 });
 
 describe("useBasketStore", () => {
+  let fetchMock: ReturnType<typeof vi.fn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
-    saveUserBasketMock.mockResolvedValue(undefined);
+    fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ items: [] }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
     useBasketStore.setState({
       items: [],
+      activeBasketId: null,
       userId: null,
       isInitialized: false,
       isBasketOpen: false,
     });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it("toggles, opens, and closes the basket drawer", () => {
@@ -102,57 +105,82 @@ describe("useBasketStore", () => {
       },
     ]);
     expect(useBasketStore.getState().total()).toBe(85);
-    expect(saveUserBasketMock).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("updates quantity, removes items when quantity is zero or less, and clears basket", () => {
+  it("updates quantity, removes items when quantity is zero or less, and clears basket", async () => {
     useBasketStore.setState({
       userId: "user-123",
+      activeBasketId: "bsk-1",
       items: [sampleItem],
     });
 
     const store = useBasketStore.getState();
     store.updateQuantity("p-1", 4);
     expect(useBasketStore.getState().items[0].quantity).toBe(4);
-    expect(saveUserBasketMock).toHaveBeenLastCalledWith("user-123", [
-      { ...sampleItem, quantity: 4 },
-    ]);
+    await flushPromises();
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "/api/baskets/bsk-1/items/p-1",
+      expect.objectContaining({
+        method: "PATCH",
+        body: JSON.stringify({ uid: "user-123", quantity: 4 }),
+      }),
+    );
 
     store.updateQuantity("p-1", 0);
     expect(useBasketStore.getState().items).toEqual([]);
+    await flushPromises();
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "/api/baskets/bsk-1/items/p-1?uid=user-123",
+      { method: "DELETE" },
+    );
 
     store.addItem(sampleItem);
     store.openBasket();
     store.clearBasket();
     expect(useBasketStore.getState().items).toEqual([]);
     expect(useBasketStore.getState().isBasketOpen).toBe(false);
-    expect(saveUserBasketMock).toHaveBeenLastCalledWith("user-123", []);
   });
 
   it("initializes signed-out and signed-in baskets and avoids redundant fetches", async () => {
-    await useBasketStore.getState().initializeBasket(null);
+    await useBasketStore.getState().initializeBasket(null, null);
     expect(useBasketStore.getState().isInitialized).toBe(true);
-    expect(fetchUserBasketMock).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
 
-    fetchUserBasketMock.mockResolvedValueOnce([sampleItem]);
-    await useBasketStore.getState().initializeBasket("user-1");
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ items: [sampleItem] }),
+    });
+    await useBasketStore.getState().initializeBasket("user-1", "bsk-1");
     expect(useBasketStore.getState().items).toEqual([sampleItem]);
     expect(useBasketStore.getState().userId).toBe("user-1");
+    expect(useBasketStore.getState().activeBasketId).toBe("bsk-1");
 
-    // Calling again for the same initialized user should skip re-fetching
-    await useBasketStore.getState().initializeBasket("user-1");
-    expect(fetchUserBasketMock).toHaveBeenCalledTimes(1);
+    // Calling again for the same initialized user + basket should skip re-fetching
+    await useBasketStore.getState().initializeBasket("user-1", "bsk-1");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("logs and does not throw when background Firestore sync fails", async () => {
+  it("logs, rolls back, and does not throw when background DynamoDB sync fails", async () => {
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    saveUserBasketMock.mockRejectedValueOnce(new Error("permission-denied"));
-    useBasketStore.setState({ userId: "user-1", items: [] });
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 403,
+      json: async () => ({ error: "permission-denied" }),
+    });
+    useBasketStore.setState({
+      userId: "user-1",
+      activeBasketId: "bsk-1",
+      items: [sampleItem],
+    });
 
     useBasketStore.getState().removeItem("p-1");
-    await Promise.resolve();
+    expect(useBasketStore.getState().items).toEqual([]);
+    await flushPromises();
 
     expect(errSpy).toHaveBeenCalled();
+    expect(useBasketStore.getState().items).toEqual([sampleItem]);
     errSpy.mockRestore();
   });
 });

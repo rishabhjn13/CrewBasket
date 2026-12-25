@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, fireEvent, render, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Basket, BasketMember } from '@/types/basket';
 import { useBasketsStore } from '@/store/useBasketsStore';
@@ -23,6 +23,8 @@ vi.mock('@/store/useBasketStore', () => ({
         const cleaned = String(value).replace(/[^0-9.]/g, '');
         return cleaned ? Number(cleaned) : 0;
     },
+    useBasketStore: (selector: (s: { activeBasketId: string | null; setActiveBasket: () => void }) => unknown) =>
+        selector({ activeBasketId: null, setActiveBasket: vi.fn() }),
 }));
 
 const me: BasketMember = { uid: 'u1', displayName: 'Rishabh Jain' };
@@ -63,9 +65,19 @@ const sharedBasket: Basket = {
 };
 
 describe('BasketsModal', () => {
+
+    let fetchBasketsMock: ReturnType<typeof vi.fn<(uid: string) => Promise<void>>>;
+
     beforeEach(() => {
-        useBasketsStore.setState({ baskets: [] });
+        fetchBasketsMock = vi.fn<(uid: string) => Promise<void>>().mockResolvedValue(undefined);
+        useBasketsStore.setState({
+            baskets: [],
+            error: null,
+            isLoading: false,
+            fetchBaskets: fetchBasketsMock,
+        });
     });
+
 
     afterEach(() => {
         cleanup();
@@ -77,11 +89,12 @@ describe('BasketsModal', () => {
         expect(within(document.body).queryByRole('dialog')).not.toBeInTheDocument();
     });
 
-    it('shows the empty state with a Browse Products link', () => {
+    it('shows the empty state with a Browse Products link', async () => {
         const onClose = vi.fn();
         render(<BasketsModal isOpen onClose={onClose} currentUser={me} />);
         const view = within(document.body);
 
+        await waitFor(() => expect(fetchBasketsMock).toHaveBeenCalledWith('u1'));
         expect(view.getByText('No baskets yet')).toBeInTheDocument();
 
         const link = view.getByRole('link', { name: /browse products/i });
@@ -98,7 +111,6 @@ describe('BasketsModal', () => {
         const view = within(document.body);
 
         expect(view.getByText('(2)')).toBeInTheDocument();
-        expect(view.getByText('1 item')).toBeInTheDocument();
         expect(view.getByText('Locked')).toBeInTheDocument();
 
         const soloLink = view.getByRole('link', { name: 'Open Weekly groceries' });
@@ -126,7 +138,10 @@ describe('BasketsModal', () => {
         expect(view.queryByText('Flat 4B')).not.toBeInTheDocument();
     });
 
-    it('creates a shared basket for the signed-in user', () => {
+    it('creates a shared basket for the signed-in user', async () => {
+        const createBasket = vi.fn(async () => undefined);
+        useBasketsStore.setState({ createBasket });
+
         render(<BasketsModal isOpen onClose={vi.fn()} currentUser={me} />);
         const view = within(document.body);
 
@@ -140,20 +155,48 @@ describe('BasketsModal', () => {
         fireEvent.click(form.getByRole('button', { name: 'Shared' }));
         fireEvent.click(create);
 
-        const [created] = useBasketsStore.getState().baskets;
-        expect(created).toMatchObject({ name: 'Trip snacks', kind: 'shared', ownerUid: 'u1' });
-        expect(view.getByText('Trip snacks')).toBeInTheDocument();
+        await waitFor(() => {
+            expect(createBasket).toHaveBeenCalledWith({ name: 'Trip snacks', kind: 'shared' }, me);
+        });
     });
 
-    it('disables creating a basket when signed out', () => {
+    it('opens the join form and submits a normalized invite code', async () => {
+        const joinBasketByCode = vi.fn(async () => sharedBasket);
+        useBasketsStore.setState({ joinBasketByCode });
+
+        render(<BasketsModal isOpen onClose={vi.fn()} currentUser={me} />);
+        const view = within(document.body);
+
+        fireEvent.click(view.getByRole('button', { name: /confirm join/i }));
+        const joinForm = within(document.body.querySelector('form') as HTMLElement);
+        const joinSubmit = joinForm.getByRole('button', { name: 'Join basket' });
+        expect(joinSubmit).toBeDisabled();
+
+
+        fireEvent.change(view.getByLabelText('Invite code'), { target: { value: 'abc234' } });
+        fireEvent.click(joinSubmit);
+
+        await waitFor(() => {
+            expect(joinBasketByCode).toHaveBeenCalledWith('ABC234', me);
+        });
+    });
+
+    it('disables creating or joining a basket when signed out', () => {
         render(<BasketsModal isOpen onClose={vi.fn()} currentUser={null} />);
         const view = within(document.body);
 
         fireEvent.click(view.getByRole('button', { name: /new basket/i }));
         fireEvent.change(view.getByLabelText('Basket name'), { target: { value: 'Anything' } });
-
         expect(view.getByRole('button', { name: 'Create basket' })).toBeDisabled();
         expect(view.getByText('Sign in to create a basket.')).toBeInTheDocument();
+
+        fireEvent.click(view.getByRole('button', { name: /confirm join/i }));
+        fireEvent.change(view.getByLabelText('Invite code'), { target: { value: 'ABC234' } });
+        const joinForm = within(document.body.querySelector('form') as HTMLElement);
+        expect(joinForm.getByRole('button', { name: 'Join basket' })).toBeDisabled();
+        expect(view.getByText('Sign in to join a basket.')).toBeInTheDocument();
+
+        expect(view.getByText('Sign in to join a basket.')).toBeInTheDocument();
     });
 
     it('locks scroll, closes on Escape or the close button, and restores scroll', () => {

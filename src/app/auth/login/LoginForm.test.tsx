@@ -290,7 +290,7 @@ describe("LoginForm", () => {
             });
         });
 
-        it("redirects to verify-email when account is not confirmed", async () => {
+        it("redirects to verify when account is not confirmed", async () => {
             mockSignInWithEmail.mockResolvedValue({
                 isSignedIn: false,
                 nextStep: { signInStep: "CONFIRM_SIGN_UP" },
@@ -302,7 +302,7 @@ describe("LoginForm", () => {
 
             await waitFor(() => {
                 expect(mockReplace).toHaveBeenCalledWith(
-                    "/auth/verify-email?email=user%40example.com",
+                    "/auth/verify?email=user%40example.com",
                 );
             });
         });

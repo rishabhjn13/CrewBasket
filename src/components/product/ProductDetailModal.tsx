@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import styles from './ProductDetailModal.module.css';
-import { ProductSchema } from '../../types/basket';
+import type { ProductSchema } from '../../types/product';
 import { useBasketStore } from '@/store/useBasketStore';
 
 interface ProductDetailModalProps {

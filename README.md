@@ -1,76 +1,138 @@
-## CrewBasket Quick-Commerce Store
+ # CrewBasket
 
-This portfolio project is a quick-commerce store built using Next.js, Zustand, and Firebase. It allows users to browse and purchase fresh vegetables, fruits and other daily products online. The application provides a seamless shopping experience with features such as product listing, shopping cart, and user authentication.
+A full-stack quick-commerce and collaborative shopping platform built with **Next.js (App Router)**, **Zustand**, and **Amazon DynamoDB**. Shop solo or create shared baskets, invite friends with a code, manage roles, and check out seamlessly.
 
-Live Hosted - [CrewBasket Store](https://mr-veggies.vercel.app/)
+---
 
-### Features
+## Features
 
-- **Product Listing**: Users can browse through a variety of fresh vegetables, fruits, and other daily products with detailed descriptions and prices. The products are fetched from Firebase Firestore, ensuring real-time updates and efficient data management.
-- **Shopping Cart**: Users can add products to their shopping cart, view the cart contents, and proceed to checkout. The cart state is managed using Zustand, providing a smooth and responsive user experience.
-- **User Authentication**: Users can create an account, log in, and manage their profile. Authentication is handled using Firebase Authentication, ensuring secure access to user data and personalized shopping experience.
-- **Interactive Dashboard**: The application includes an interactive dashboard for users to view their order history, manage their account settings, and track their orders in real-time.
-- **Responsive Design**: The application is designed to be fully responsive, providing an optimal shopping experience across various devices, including desktops, tablets, and smartphones.
+* **Solo & Shared Baskets**: Create personal baskets or shared crew baskets with unique invite codes.
+* **Join via Invite Code**: Join existing shared baskets directly from the baskets modal using a shareable code.
+* **Role-Based Access Control**: Maintain permissions across `owner`, `member`, and `viewer` roles on both API routes and UI.
+* **State Management**: Powered by Zustand (`useBasketStore` & `useBasketsStore`) with optimistic updates and automatic rollback on failure.
+* **Product Catalog**: Searchable catalog seeded from Kaggle datasets with pricing, discounts, and product imagery.
+* **Responsive UI**: Mobile-first layout built with Tailwind CSS and scoped CSS Modules.
 
-### Screenshots
+---
 
-Home Page
-![Home Page](./docs/screenshots/1.png)
-Product Listing Page
-![Product Listing](./docs/screenshots/4.png)
-Getting Started Page
-![Shopping Cart](./docs/screenshots/6.png)
-User Dashboard Page
-![User Dashboard](./docs/screenshots/5.png)
+## Technologies Used
 
-### Technologies Used
+| Category | Technology | Purpose |
+| :--- | :--- | :--- |
+| **Framework** | **Next.js (App Router)** | Server-rendered pages, routing, and backend Route Handlers (`GET`, `POST`, `PATCH`, `DELETE`) |
+| **Language & UI** | **React & TypeScript** | Component-driven UI and strict typing across stores, modals, and API payloads |
+| **Styling** | **Tailwind CSS & CSS Modules** | Utility styling alongside scoped component stylesheets (`BasketsModal.module.css`, `BasketDetail.module.css`) |
+| **State Management** | **Zustand** | Client state across `useBasketStore` (active cart/items) and `useBasketsStore` (multi-basket list, roles, optimistic updates, and rollbacks) |
+| **Icons** | **lucide-react** | Icon set used across modals, cards, and basket controls |
+| **Database** | **Amazon DynamoDB & AWS SDK v3** | Primary persistence using `crewbasket_data` (single-table design for baskets, `MEMBER#*` roles, `ITEM#*` snapshots, and `GSI1` queries) and `crewbasket_products` for the catalog |
+| **Data Seeding** | **Kaggle Datasets, `csv-parse` & `tsx`** | Product catalog imported and deduplicated into `crewbasket_products` via `scripts/seed-products-dynamodb.ts` |
+| **Testing** | **Vitest & Testing Library (`jsdom`)** | Unit and component testing for stores and modals |
 
-- **Next.js**: A React framework for building server-side rendered applications, providing fast performance
-- **Zustand**: A state management library for React, used to manage the shopping cart state efficiently.
-- **Firebase**: A platform for building web and mobile applications, used for authentication and real-time database management with Firestore.
-- **Kaggle Datasets**: The product data is sourced from Kaggle datasets, ensuring a wide variety of fresh vegetables, fruits, and daily products for users to choose from.
+---
 
-### Installation
+## DynamoDB Single-Table Schema (`crewbasket_data`)
 
-To run the application locally, follow these steps:
+| Entity | `PK` | `SK` | Key Attributes |
+| :--- | :--- | :--- | :--- |
+| **Basket Meta** | `BASKET#<basketId>` | `META` | `basketId`, `name`, `type` (`solo` \| `shared`), `inviteCode`, `ownerUid`, `status` |
+| **Member** | `BASKET#<basketId>` | `MEMBER#<uid>` | `GSI1PK` (`USER#<uid>`), `GSI1SK` (`BASKET#<basketId>`), `uid`, `displayName`, `role` |
+| **Item** | `BASKET#<basketId>` | `ITEM#<productId>` | `product_id`, `product_name`, `discounted_price`, `actual_price`, `quantity`, `img_link`, `addedByUid` |
 
-1. Clone the repository:
+---
+
+## Installation
+
+1. **Clone the repository:**
+
    ```bash
-   git clone git@github.com:rishabhjn13/CrewBasket-QCommerceStore.git
+   git clone git@github.com:rishabhjn13/CrewBasket.git
    ```
-2. Navigate to the project directory:
+
+2. **Navigate to the project directory:**
+
    ```bash
-   cd CrewBasket-QCommerceStore
+   cd CrewBasket
    ```
-3. Install the dependencies:
+
+3. **Install dependencies:**
+
    ```bash
    npm install
    ```
-4. Set up Firebase configuration in a `.env.local` file:
+
+4. **Configure environment variables:** Create `.env.local` in the project root (prefer IAM roles, STS, or AWS SSO over static access keys where possible):
+
    ```env
-   NEXT_PUBLIC_FIREBASE_API_KEY=
-   NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
-   NEXT_PUBLIC_FIREBASE_PROJECT_ID=
-   NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=
-   NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=
-   NEXT_PUBLIC_FIREBASE_APP_ID=
+   AWS_REGION=ap-southeast-2
+   NEXT_PUBLIC_AWS_REGION=ap-southeast-2
+   DYNAMODB_BASKETS_TABLE=crewbasket_data
+   DYNAMODB_PRODUCTS_TABLE=crewbasket_products
+   DYNAMODB_GSI1_NAME=GSI1
+   
+   # Optional: only if using Cognito auth
+   NEXT_PUBLIC_COGNITO_USER_POOL_ID=
+   NEXT_PUBLIC_COGNITO_CLIENT_ID=
+   
+   # Optional: only if not using IAM roles / SSO / credential providers
+   AWS_ACCESS_KEY_ID=
+   AWS_SECRET_ACCESS_KEY=
    ```
-5. Start the development server:
+
+5. **Start the development server:**
+
    ```bash
    npm run dev
    ```
-6. Open your browser and navigate to `http://localhost:3000` to view the application.
 
-### Seeding the Database
-To seed the Firebase Firestore database with product data from Kaggle datasets, you can use the script `upload-csv-to-firestore.js` in releases. Follow the instructions in the release notes to run the seeding script and populate your Firestore database with the necessary product data.
-- Make sure to update the Firebase configuration rules in the script before running it.
-- Keep the service account key file secure and do not expose it in public repositories.
-- Have the CSV files downloaded from Kaggle ready to be uploaded using the script.
-- If using free plan, be mindful of the Firestore limits and consider seeding a smaller dataset to avoid hitting the limits.
+6. **Open the app:** Visit `http://localhost:3000`.
 
-Some of the datasets used for seeding the database include:
-- [Blinkit Sales Dataset](https://www.kaggle.com/datasets/akxiit/blinkit-sales-dataset)
-- [Amazon Sales Dataset](https://www.kaggle.com/datasets/karkavelrajaj/amazon-sales-dataset)
-- [Flipkarts Products Dataset](https://www.kaggle.com/datasets/hamzanathwala/flipkart-sales-dataset)
+---
+
+## Running Tests
+
+```bash
+npm test
+```
+
+---
+## Visual Preview
+
+#### Login
+
+![Login](docs/screenshots/login.png)
+
+#### Signup
+
+![Signup](docs/screenshots/signup.png)
+
+#### Basket Modal
+
+![Basket Modal](docs/screenshots/basket-modal.png)
+
+### Basket Detail
+![Basket Detail](docs/screenshots/basket-detail.png)
+
+#### Search Page
+
+![Product Catalog](docs/screenshots/search-1.png)
+![Product Catalog](docs/screenshots/search-2.png)
 
 
+#### Checkout
+
+Delivery Address
+![Checkout](docs/screenshots/checkout-1.png)
+![Checkout](docs/screenshots/checkout-2.png)
+Review
+![Review](docs/screenshots/checkout-3.png)
+![Review](docs/screenshots/checkout-4.png)
+Payment
+![Payment](docs/screenshots/checkout-5.png)
+Confirmation
+![Confirmation](docs/screenshots/checkout-56.png)
+
+
+
+## License
+
+This project is open source and available under the [MIT License](LICENSE).

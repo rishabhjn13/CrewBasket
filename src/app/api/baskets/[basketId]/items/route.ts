@@ -103,23 +103,50 @@ export async function POST(
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const itemId = crypto.randomUUID();
+    const rawProductId =
+      typeof body?.product_id === "string" && body.product_id.trim()
+        ? body.product_id.trim()
+        : typeof body?.productId === "string" && body.productId.trim()
+          ? body.productId.trim()
+          : "";
+    const itemId = rawProductId || crypto.randomUUID();
     const now = new Date().toISOString();
-    const qty =
-      typeof body?.qty === "number" && Number.isFinite(body.qty) && body.qty > 0
-        ? body.qty
-        : 1;
+
+    const rawQty =
+      typeof body?.quantity === "number"
+        ? body.quantity
+        : typeof body?.qty === "number"
+          ? body.qty
+          : 1;
+    const quantity = Number.isFinite(rawQty) && rawQty > 0 ? rawQty : 1;
+
+    const discountedPrice =
+      body?.discounted_price !== undefined && body?.discounted_price !== null
+        ? String(body.discounted_price)
+        : "";
+    const actualPrice =
+      body?.actual_price !== undefined && body?.actual_price !== null
+        ? String(body.actual_price)
+        : discountedPrice;
+    const imgLink =
+      typeof body?.img_link === "string" && body.img_link.trim()
+        ? body.img_link.trim()
+        : undefined;
 
     const item = {
       PK: `BASKET#${basketId}`,
       SK: `ITEM#${itemId}`,
       basketId,
       itemId,
+      product_id: rawProductId || itemId,
+      productId: rawProductId || undefined,
       product_name: productName,
-      qty,
+      discounted_price: discountedPrice,
+      actual_price: actualPrice,
+      quantity,
+      qty: quantity,
+      img_link: imgLink,
       checked: Boolean(body?.checked),
-      productId:
-        typeof body?.productId === "string" ? body.productId : undefined,
       addedByUid: uid,
       createdAt: now,
       updatedAt: now,

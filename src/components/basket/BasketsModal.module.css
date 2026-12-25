@@ -69,6 +69,7 @@
 
 .closeBtn:focus-visible,
 .filter:focus-visible,
+.joinBtn:focus-visible,
 .newBtn:focus-visible,
 .kindOption:focus-visible,
 .createBtn:focus-visible,
@@ -92,6 +93,13 @@
 
 .filters {
     display: flex;
+    gap: 8px;
+}
+
+.actionsRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
 }
 
@@ -122,6 +130,28 @@
     color: #fff;
 }
 
+.joinBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 16px;
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius-pill);
+    background: var(--c-surface);
+    color: var(--c-text);
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.joinBtn:hover {
+    border-color: var(--c-brand);
+    background: var(--c-brand-light);
+    color: var(--c-brand-dark);
+}
+
 .newBtn {
     display: inline-flex;
     align-items: center;
@@ -146,8 +176,9 @@
     transform: scale(0.97);
 }
 
-/* ---------- Create form ---------- */
-.createForm {
+/* ---------- Create & Join forms ---------- */
+.createForm,
+.joinForm {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -159,7 +190,8 @@
     border-radius: 16px;
 }
 
-.nameInput {
+.nameInput,
+.codeInput {
     flex: 1 1 220px;
     min-width: 0;
     padding: 11px 16px;
@@ -172,7 +204,14 @@
     outline: none;
 }
 
-.nameInput:focus {
+.codeInput {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.nameInput:focus,
+.codeInput:focus {
     border-color: var(--c-brand);
     box-shadow: 0 0 0 4px rgba(0, 168, 119, 0.14);
 }
@@ -227,6 +266,14 @@
     margin: 0;
     font-size: 13px;
     color: var(--c-muted);
+}
+
+.formError {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--c-error);
 }
 
 .errorBanner {
@@ -308,7 +355,6 @@
 @media (prefers-reduced-motion: reduce) {
     .loaderRing {
         animation-duration: 2.4s;
-        /* slower, but still shows that something is loading */
     }
 
     .loaderIcon {
@@ -675,7 +721,8 @@
         padding-right: 20px;
     }
 
-    .createForm {
+    .createForm,
+    .joinForm {
         margin-left: 20px;
         margin-right: 20px;
     }

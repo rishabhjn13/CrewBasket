@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
-import Link from "next/link";
+import { useBasketStore } from "@/store/useBasketStore";
+import { summarizeBasket, useBasketsStore } from "@/store/useBasketsStore";
+import type { Basket, BasketKind, BasketsModalProps } from "@/types/basket";
 import {
     ArrowRight,
     Check,
@@ -15,9 +15,9 @@ import {
     Users,
     X,
 } from "lucide-react";
-import { useBasketStore } from "@/store/useBasketStore";
-import { summarizeBasket, useBasketsStore } from "@/store/useBasketsStore";
-import type { Basket, BasketKind, BasketsModalProps } from "@/types/basket";
+import Link from "next/link";
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import styles from "./BasketsModal.module.css";
 
 type Filter = "all" | BasketKind;
@@ -279,20 +279,28 @@ const BasketsModal: React.FC<BasketsModalProps> = ({
     const error = useBasketsStore((state) => state.error);
     const fetchBaskets = useBasketsStore((state) => state.fetchBaskets);
     const createBasket = useBasketsStore((state) => state.createBasket);
+    const joinBasketByCode = useBasketsStore((state) => state.joinBasketByCode);
     const deleteBasket = useBasketsStore((state) => state.deleteBasket);
 
     const activeBasketId = useBasketStore((state) => state.activeBasketId);
     const setActiveBasket = useBasketStore((state) => state.setActiveBasket);
 
     const [filter, setFilter] = useState<Filter>("all");
-    const [isCreating, setIsCreating] = useState(false);
+    const [mode, setMode] = useState<"none" | "create" | "join">("none");
     const [name, setName] = useState("");
     const [kind, setKind] = useState<BasketKind>("solo");
+    const [inviteCode, setInviteCode] = useState("");
+    const [joinError, setJoinError] = useState<string | null>(null);
+    const [isJoining, setIsJoining] = useState(false);
     const [openMenuId, setOpenMenuId] = useState<string | null>(null);
     const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
     if (prevIsOpen !== isOpen) {
         setPrevIsOpen(isOpen);
-        if (!isOpen) setOpenMenuId(null);
+        if (!isOpen) {
+            setOpenMenuId(null);
+            setMode("none");
+            setJoinError(null);
+        }
     }
 
     const modalRef = useRef<HTMLDivElement | null>(null);
@@ -342,8 +350,39 @@ const BasketsModal: React.FC<BasketsModalProps> = ({
         await createBasket({ name, kind }, currentUser);
         setName("");
         setKind("solo");
-        setIsCreating(false);
+        setMode("none");
         setFilter("all");
+    };
+
+    const handleJoin = async (e: React.FormEvent) => {
+        e.preventDefault();
+        const normalized = inviteCode.trim().toUpperCase();
+        if (!currentUser) {
+            setJoinError("Sign in to join a basket.");
+            return;
+        }
+        if (!normalized) {
+            setJoinError("Enter an invite code.");
+            return;
+        }
+
+        setIsJoining(true);
+        setJoinError(null);
+        try {
+            const joined = await joinBasketByCode?.(normalized, currentUser);
+            setInviteCode("");
+            setMode("none");
+            setFilter("all");
+            if (joined?.id) {
+                setActiveBasket(joined.id, currentUser.uid);
+            }
+        } catch (err) {
+            setJoinError(
+                err instanceof Error ? err.message : "Could not join basket.",
+            );
+        } finally {
+            setIsJoining(false);
+        }
     };
 
     const handleDeleteBasket = async (basket: Basket) => {
@@ -407,19 +446,36 @@ const BasketsModal: React.FC<BasketsModalProps> = ({
                         ))}
                     </div>
 
-                    <button
-                        type="button"
-                        className={styles.newBtn}
-                        onClick={() => setIsCreating((open) => !open)}
-                        aria-expanded={isCreating}
-                    >
-                        <Plus size={16} strokeWidth={2.6} />
-                        New basket
-                    </button>
+                    <div className={styles.actionsRow}>
+                        <button
+                            type="button"
+                            className={styles.joinBtn}
+                            onClick={() => {
+                                setJoinError(null);
+                                setMode((prev) => (prev === "join" ? "none" : "join"));
+                            }}
+                            aria-expanded={mode === "join"}
+                        >
+                            <Users size={15} strokeWidth={2.3} />
+                            Confirm join
+                        </button>
+
+                        <button
+                            type="button"
+                            className={styles.newBtn}
+                            onClick={() =>
+                                setMode((prev) => (prev === "create" ? "none" : "create"))
+                            }
+                            aria-expanded={mode === "create"}
+                        >
+                            <Plus size={16} strokeWidth={2.6} />
+                            New basket
+                        </button>
+                    </div>
                 </div>
 
                 {/* Create form */}
-                {isCreating && (
+                {mode === "create" && (
                     <form className={styles.createForm} onSubmit={handleCreate}>
                         <input
                             type="text"
@@ -461,6 +517,44 @@ const BasketsModal: React.FC<BasketsModalProps> = ({
 
                         {!currentUser && (
                             <p className={styles.formHint}>Sign in to create a basket.</p>
+                        )}
+                    </form>
+                )}
+
+                {/* Join basket form */}
+                {mode === "join" && (
+                    <form className={styles.joinForm} onSubmit={handleJoin}>
+                        <input
+                            type="text"
+                            className={styles.codeInput}
+                            placeholder="Invite code, e.g. ABC234"
+                            aria-label="Invite code"
+                            value={inviteCode}
+                            maxLength={16}
+                            onChange={(e) => {
+                                setInviteCode(e.target.value.toUpperCase());
+                                if (joinError) setJoinError(null);
+                            }}
+                            disabled={isJoining}
+                            autoFocus
+                        />
+
+                        <button
+                            type="submit"
+                            className={styles.createBtn}
+                            disabled={!currentUser || !inviteCode.trim() || isJoining}
+                        >
+                            {isJoining ? "Joining..." : "Join basket"}
+                        </button>
+
+                        {joinError && (
+                            <p className={styles.formError} role="alert">
+                                {joinError}
+                            </p>
+                        )}
+
+                        {!currentUser && (
+                            <p className={styles.formHint}>Sign in to join a basket.</p>
                         )}
                     </form>
                 )}

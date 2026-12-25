@@ -2,7 +2,15 @@ import { ProductSchema } from "./product";
 
 export type BasketKind = "solo" | "shared";
 export type BasketStatus = "open" | "locked" | "ordered";
+export type BasketRole = "owner" | "member" | "viewer";
 
+export interface BasketMember {
+  uid: string;
+  displayName: string;
+  photoURL?: string | null;
+  role?: BasketRole;
+  joinedAt?: string;
+}
 export interface BasketItem {
   product_id: string;
   product_name: string;
@@ -102,6 +110,10 @@ export interface BasketsState {
   setBasketStatus: (basketId: string, status: BasketStatus) => void;
   addMember: (basketId: string, member: BasketMember) => void;
   removeMember: (basketId: string, uid: string) => void;
+  joinBasketByCode: (
+  inviteCode: string,
+  member: BasketMember,
+) => Promise<Basket | undefined>;
   addItem: (
     basketId: string,
     item: BasketItem,

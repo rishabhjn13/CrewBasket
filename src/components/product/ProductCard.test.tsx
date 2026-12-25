@@ -3,6 +3,7 @@ import React from "react";
 import { act, cleanup, fireEvent, render, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Basket } from "@/types/basket";
+import { toBasketItem } from "@/types/basket";
 import type { ProductSchema } from "@/types/product";
 import ProductCard from "./ProductCard";
 
@@ -20,11 +21,13 @@ vi.mock("@/store/useBasketsStore", () => ({
         selector: (s: {
             baskets: Basket[];
             addItem: typeof mockAddItemToBasket;
+            isLoading: boolean;
         }) => unknown,
     ) =>
         selector({
             baskets: mockBaskets,
             addItem: mockAddItemToBasket,
+            isLoading: false,
         }),
 }));
 
@@ -94,7 +97,10 @@ describe("ProductCard", () => {
         const { container } = render(<ProductCard product={baseProduct} />);
         const view = within(container);
 
-        expect(view.getByText("Baby Spinach")).toBeInTheDocument();
+        expect(
+            view.getByText("Fresh Produce|Leafy Greens|Baby Spinach"),
+        ).toBeInTheDocument();
+
         expect(view.getByText("Organic Baby Spinach")).toBeInTheDocument();
         expect(
             view.getByText("Triple washed tender baby spinach leaves"),
@@ -133,7 +139,10 @@ describe("ProductCard", () => {
         expect(
             view.queryByRole("img", { name: "Organic Baby Spinach" }),
         ).not.toBeInTheDocument();
-        expect(view.getByText("🛒")).toBeInTheDocument();
+        const placeholder = container.querySelector('[aria-hidden="true"]');
+        expect(placeholder).toBeInTheDocument();
+        expect(placeholder?.querySelector("svg")).toBeInTheDocument();
+
     });
 
     it("adds product to basket without triggering onOpen and resets ADDED state after timeout", () => {
@@ -152,7 +161,7 @@ describe("ProductCard", () => {
         fireEvent.click(addBtn);
 
         expect(mockAddItem).toHaveBeenCalledTimes(1);
-        expect(mockAddItem).toHaveBeenCalledWith(baseProduct);
+        expect(mockAddItem).toHaveBeenCalledWith(toBasketItem(baseProduct));
         expect(onOpen).not.toHaveBeenCalled();
         expect(addBtn).toHaveTextContent("ADDED");
 
