@@ -98,7 +98,7 @@ const Navbar: React.FC = () => {
     const drawerId = useId();
 
     const user = useAuthStore((state) => state.user);
-    const { items, isBasketOpen, openBasket, closeBasket } = useBasketStore();
+    const { isBasketOpen, openBasket, closeBasket } = useBasketStore();
     const scrolled = useSyncExternalStore(subscribeToScroll, getScrolled, getServerScrolled);
 
     /* ── Location ── */
