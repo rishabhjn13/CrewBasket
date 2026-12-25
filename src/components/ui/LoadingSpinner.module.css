@@ -1,0 +1,323 @@
+/* ---------- Layout ---------- */
+.spinnerContainer {
+    position: relative;
+    min-height: 100vh;
+    width: 100%;
+    background: var(--c-bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 48px;
+    padding: 24px;
+    overflow: hidden;
+    z-index: 999;
+}
+
+/* Soft ambient glow behind everything */
+.glow {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 520px;
+    height: 520px;
+    max-width: 140vw;
+    transform: translate(-50%, -60%);
+    background: radial-gradient(circle,
+            rgba(0, 168, 119, 0.14) 0%,
+            rgba(0, 168, 119, 0.05) 45%,
+            transparent 70%);
+    pointer-events: none;
+}
+
+/* ---------- Spinner ---------- */
+.spinnerWrapper {
+    position: relative;
+    width: 220px;
+    height: 220px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.track,
+.spinner {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 140px;
+    height: 140px;
+    margin: -70px 0 0 -70px;
+    border-radius: 50%;
+}
+
+.track {
+    border: 5px solid var(--c-brand-light, rgba(0, 168, 119, 0.15));
+}
+
+/* Gradient arc: conic fill masked down to a 5px ring */
+.spinner {
+    background: conic-gradient(from 0deg,
+            transparent 0deg,
+            transparent 200deg,
+            var(--c-brand) 360deg);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+    animation: spin 1.1s linear infinite;
+    filter: drop-shadow(0 0 8px rgba(0, 168, 119, 0.35));
+}
+
+/* ---------- Center badge ---------- */
+.brandBadge {
+    position: relative;
+    z-index: 2;
+    width: 92px;
+    height: 92px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--c-surface, #ffffff);
+    box-shadow:
+        0 10px 30px rgba(0, 168, 119, 0.22),
+        0 2px 6px rgba(0, 0, 0, 0.06),
+        inset 0 0 0 1px rgba(0, 168, 119, 0.08);
+    animation: float 2.4s ease-in-out infinite;
+}
+
+.brandIcon {
+    color: var(--c-brand);
+}
+
+/* ---------- Orbiting produce ---------- */
+.orbit {
+    position: absolute;
+    inset: 0;
+    animation: orbit 9s linear infinite;
+}
+
+.chip {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 38px;
+    height: 38px;
+    margin: -19px 0 0 -19px;
+    transform: rotate(var(--angle)) translateY(-100px) rotate(calc(-1 * var(--angle)));
+}
+
+/* Counter-rotate so icons always stay upright */
+.chipInner {
+    width: 100%;
+    height: 100%;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--c-surface, #ffffff);
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.1);
+    animation: counterOrbit 9s linear infinite;
+}
+
+.toneRed {
+    color: #ef4444;
+}
+
+.toneOrange {
+    color: #f97316;
+}
+
+.toneGreen {
+    color: var(--c-brand);
+}
+
+.toneBlue {
+    color: #3b82f6;
+}
+
+/* ---------- Pulse rings ---------- */
+.pulse {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 140px;
+    height: 140px;
+    margin: -70px 0 0 -70px;
+    border-radius: 50%;
+    border: 2px solid rgba(0, 168, 119, 0.25);
+    animation: pulse 2.8s ease-out infinite;
+}
+
+.pulseDelayed {
+    animation-delay: 1.4s;
+}
+
+/* ---------- Text ---------- */
+.textGroup {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    text-align: center;
+}
+
+.text {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--c-text);
+    letter-spacing: -0.5px;
+}
+
+.highlight {
+    color: var(--c-brand);
+}
+
+.dots span {
+    display: inline-block;
+    color: var(--c-brand);
+    animation: dotBounce 1.2s ease-in-out infinite;
+}
+
+.dots span:nth-child(2) {
+    animation-delay: 0.15s;
+}
+
+.dots span:nth-child(3) {
+    animation-delay: 0.3s;
+}
+
+.subtext {
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--c-muted);
+    background: var(--c-brand-light, rgba(0, 168, 119, 0.1));
+    border-radius: 999px;
+}
+
+.subtext svg {
+    color: var(--c-brand);
+    flex-shrink: 0;
+}
+
+/* ---------- Indeterminate progress bar ---------- */
+.progress {
+    width: 180px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--c-brand-light, rgba(0, 168, 119, 0.15));
+    overflow: hidden;
+}
+
+.progressBar {
+    width: 40%;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--c-brand);
+    animation: slide 1.4s ease-in-out infinite;
+}
+
+/* ---------- Keyframes ---------- */
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes orbit {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes counterOrbit {
+    to {
+        transform: rotate(-360deg);
+    }
+}
+
+@keyframes float {
+
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-6px);
+    }
+}
+
+@keyframes pulse {
+    0% {
+        transform: scale(0.9);
+        opacity: 0.7;
+    }
+
+    100% {
+        transform: scale(1.7);
+        opacity: 0;
+    }
+}
+
+@keyframes dotBounce {
+
+    0%,
+    60%,
+    100% {
+        transform: translateY(0);
+        opacity: 0.4;
+    }
+
+    30% {
+        transform: translateY(-4px);
+        opacity: 1;
+    }
+}
+
+@keyframes slide {
+    0% {
+        transform: translateX(-100%);
+    }
+
+    100% {
+        transform: translateX(350%);
+    }
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 480px) {
+    .spinnerContainer {
+        gap: 36px;
+    }
+
+    .text {
+        font-size: 22px;
+    }
+}
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+
+    .spinner,
+    .orbit,
+    .chipInner,
+    .brandBadge,
+    .pulse,
+    .dots span,
+    .progressBar {
+        animation-duration: 6s;
+    }
+
+    .pulse {
+        display: none;
+    }
+}

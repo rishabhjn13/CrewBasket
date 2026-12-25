@@ -1,0 +1,194 @@
+/* AuthHeader.module.css — mirrors the Navbar's floating glass bar */
+
+.header {
+    width: 100%;
+    padding: 10px 5vw 0;
+}
+
+.shell {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.bar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: 64px;
+    padding: 0 12px 0 14px;
+    background: color-mix(in srgb, var(--c-surface) 84%, transparent);
+    backdrop-filter: blur(18px) saturate(1.4);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    border: 1px solid var(--c-border);
+    border-radius: 22px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    animation: fadeDown 0.45s ease both;
+}
+
+.spacer {
+    flex: 1;
+    min-width: 0;
+}
+
+/* ─── Logo (same as Navbar) ──────────────────────────────── */
+.logo {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-shrink: 0;
+    text-decoration: none;
+    border-radius: 12px;
+}
+
+.logoMark {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    color: #fff;
+    background: linear-gradient(135deg,
+            var(--c-brand),
+            color-mix(in srgb, var(--c-brand) 70%, #052e22));
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--c-brand) 38%, transparent);
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.logo:hover .logoMark {
+    transform: scale(1.08) rotate(-6deg);
+}
+
+.logoText {
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.6px;
+    color: var(--c-text);
+}
+
+.logoDot {
+    color: var(--c-brand);
+}
+
+/* ─── Secure chip ────────────────────────────────────────── */
+.secure {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--c-brand);
+    background: var(--c-brand-light);
+    border-radius: var(--radius-pill);
+}
+
+/* ─── Prompt + action ────────────────────────────────────── */
+.prompt {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    font-size: 14px;
+    color: var(--c-muted);
+}
+
+.promptText {
+    display: none;
+}
+
+.action {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 42px;
+    padding: 0 20px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #fff;
+    text-decoration: none;
+    white-space: nowrap;
+    background: var(--c-brand);
+    border-radius: var(--radius-pill);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--c-brand) 36%, transparent);
+    transition: background 0.2s ease, transform 0.18s ease, box-shadow 0.2s ease;
+}
+
+.action:hover {
+    background: var(--c-brand-dark, color-mix(in srgb, var(--c-brand) 80%, #000));
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--c-brand) 44%, transparent);
+}
+
+.logo:focus-visible,
+.action:focus-visible {
+    outline: 3px solid rgba(0, 168, 119, 0.4);
+    outline-offset: 2px;
+}
+
+/* ─── Keyframes ──────────────────────────────────────────── */
+@keyframes fadeDown {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* ─── Responsive ─────────────────────────────────────────── */
+@media (max-width: 680px) {
+    .header {
+        padding: 8px 4vw 0;
+    }
+
+    .bar {
+        gap: 8px;
+        height: 60px;
+        padding: 0 10px 0 12px;
+    }
+}
+
+@media (max-width: 400px) {
+    .logoText {
+        font-size: 18px;
+    }
+
+    .action {
+        padding: 0 14px;
+        font-size: 13px;
+    }
+}
+
+@media (min-width: 640px) {
+    .promptText {
+        display: inline;
+    }
+}
+
+@media (min-width: 900px) {
+    .secure {
+        display: inline-flex;
+    }
+}
+
+/* ─── Reduced motion ─────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+
+    .bar {
+        animation: none;
+    }
+
+    .logoMark,
+    .action {
+        transition: none;
+    }
+
+    .logo:hover .logoMark,
+    .action:hover {
+        transform: none;
+    }
+}

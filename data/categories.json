@@ -1,0 +1,47 @@
+[
+  {
+    "id": "electronics",
+    "name": "Electronics",
+    "count": "520+"
+  },
+  {
+    "id": "computers-and-accessories",
+    "name": "Computers & Accessories",
+    "count": "450+"
+  },
+  {
+    "id": "home-and-kitchen",
+    "name": "Home & Kitchen",
+    "count": "440+"
+  },
+  {
+    "id": "office-products",
+    "name": "Office Products",
+    "count": "31"
+  },
+  {
+    "id": "musical-instruments",
+    "name": "Musical Instruments",
+    "count": "2"
+  },
+  {
+    "id": "home-improvement",
+    "name": "Home Improvement",
+    "count": "2"
+  },
+  {
+    "id": "toys-and-games",
+    "name": "Toys & Games",
+    "count": "1"
+  },
+  {
+    "id": "car-and-motorbike",
+    "name": "Car & Motorbike",
+    "count": "1"
+  },
+  {
+    "id": "health-and-personal-care",
+    "name": "Health & Personal Care",
+    "count": "1"
+  }
+]

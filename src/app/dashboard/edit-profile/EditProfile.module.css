@@ -36,16 +36,17 @@
 
 /* Container */
 .container {
-    max-width: 620px;
+    max-width: 720px;
     margin: 0 auto;
     position: relative;
     z-index: 2;
 }
 
+
 /* Header */
 .header {
     text-align: center;
-    margin-bottom: 52px;
+    margin-bottom: 44px;
 }
 
 .header h1 {
@@ -64,16 +65,21 @@
     margin: 0 auto;
 }
 
-/* Avatar */
-.avatarSection {
+/* ─── Identity card ──────────────────────────────────────── */
+.identity {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    margin-bottom: 40px;
-    gap: 16px;
+    gap: 24px;
+    margin-bottom: 24px;
+    padding: 28px 32px;
+    background: var(--c-surface);
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
 }
 
 .avatar {
+    flex-shrink: 0;
     width: 110px;
     height: 110px;
     background: var(--c-brand-light);
@@ -84,6 +90,8 @@
     font-size: 48px;
     border: 6px solid var(--c-surface);
     box-shadow: var(--shadow-card);
+    overflow: hidden;
+
     &>img {
         width: 100%;
         height: 100%;
@@ -92,7 +100,61 @@
     }
 }
 
+.identityInfo {
+    flex: 1;
+    min-width: 0;
+}
+
+.identityName {
+    margin: 0 0 4px;
+    font-family: var(--font-display);
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.8px;
+    color: var(--c-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.identityEmail {
+    margin: 0 0 12px;
+    font-size: 14.5px;
+    color: var(--c-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.badge,
+.badgeMuted {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 13px;
+    border-radius: var(--radius-pill);
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.badge {
+    background: var(--c-accent-light);
+    color: var(--c-accent-text);
+}
+
+.badgeMuted {
+    background: var(--c-bg);
+    border: 1px solid var(--c-border);
+    color: var(--c-muted);
+}
+
 .changePhotoBtn {
+    flex-shrink: 0;
     background: transparent;
     border: 1.5px solid var(--c-brand);
     color: var(--c-brand);
@@ -109,13 +171,47 @@
     color: white;
 }
 
-/* Form */
+/* ─── Form + section cards ───────────────────────────────── */
 .form {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.card {
     background: var(--c-surface);
     border: 1px solid var(--c-border);
     border-radius: var(--radius-lg);
-    padding: 48px 42px;
+    padding: 36px 36px 12px;
     box-shadow: var(--shadow-card);
+}
+
+.cardHead {
+    margin-bottom: 28px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--c-border);
+}
+
+.cardTitle {
+    margin: 0 0 4px;
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    color: var(--c-text);
+}
+
+.cardHint {
+    margin: 0;
+    font-size: 14px;
+    color: var(--c-muted);
+}
+
+/* Two-column field layout */
+.grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 20px;
 }
 
 /* Form Groups */
@@ -123,7 +219,8 @@
     margin-bottom: 28px;
 }
 
-.formGroup label {
+.formGroup label,
+.fieldLabel {
     display: block;
     font-size: 12.5px;
     font-weight: 700;
@@ -133,21 +230,230 @@
     margin-bottom: 9px;
 }
 
-.formGroup input {
+.formGroup input,
+.formGroup select,
+.formGroup textarea {
     width: 100%;
     padding: 14px 18px;
     background: var(--c-bg);
     border: 1.5px solid var(--c-border);
     border-radius: var(--radius-md);
     font-size: 16.5px;
+    font-family: inherit;
     color: var(--c-text);
     transition: all 0.25s ease;
 }
 
-.formGroup input:focus {
+.formGroup textarea {
+    resize: vertical;
+    min-height: 90px;
+    line-height: 1.5;
+}
+
+.formGroup select {
+    cursor: pointer;
+}
+
+.formGroup input:focus,
+.formGroup select:focus,
+.formGroup textarea:focus {
     outline: none;
     border-color: var(--c-brand);
     box-shadow: 0 0 0 3px rgba(0, 168, 119, 0.08);
+}
+
+/* ─── Phone: country code + number ───────────────────────── */
+.phoneRow {
+    display: flex;
+    gap: 10px;
+}
+
+.formGroup .phonePrefix {
+    flex: 0 0 168px;
+    width: 168px;
+    min-width: 0;
+    padding-right: 10px;
+    text-overflow: ellipsis;
+}
+
+.phoneRow input {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    font-variant-numeric: tabular-nums;
+}
+
+.formGroup select[aria-invalid='true'],
+.formGroup input[aria-invalid='true'] {
+    border-color: var(--c-error);
+}
+
+.formGroup input[aria-invalid='true']:focus,
+.formGroup select[aria-invalid='true']:focus {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-error) 14%, transparent);
+}
+
+.fieldHint,
+.fieldError {
+    margin: 8px 0 0;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.fieldHint {
+    color: var(--c-muted);
+}
+
+.fieldHint strong {
+    color: var(--c-text);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.fieldError {
+    color: var(--c-error);
+}
+
+/* Label row (label + char counter) */
+.labelRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+}
+
+.charCount {
+    font-size: 12.5px;
+    color: var(--c-muted);
+    margin-bottom: 9px;
+}
+
+/* ─── Read-only values ───────────────────────────────────── */
+.readonlyBox {
+    padding: 14px 18px;
+    background: var(--c-bg);
+    border: 1.5px dashed var(--c-border);
+    border-radius: var(--radius-md);
+    font-size: 16.5px;
+    color: var(--c-muted);
+}
+
+.uidRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 8px 8px 18px;
+    background: var(--c-bg);
+    border: 1.5px dashed var(--c-border);
+    border-radius: var(--radius-md);
+}
+
+.uidValue {
+    flex: 1;
+    min-width: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 14.5px;
+    color: var(--c-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    user-select: all;
+}
+
+.copyBtn {
+    flex-shrink: 0;
+    background: transparent;
+    border: 1.5px solid var(--c-brand);
+    color: var(--c-brand);
+    padding: 7px 16px;
+    border-radius: var(--radius-pill);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.copyBtn:hover:not(:disabled) {
+    background: var(--c-brand);
+    color: white;
+}
+
+.copyBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.copyBtnDone {
+    background: var(--c-brand);
+    color: white;
+}
+
+/* ─── Toggle row ─────────────────────────────────────────── */
+.toggleRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 18px 20px;
+    background: var(--c-bg);
+    border: 1.5px solid var(--c-border);
+    border-radius: var(--radius-md);
+    margin-bottom: 24px;
+}
+
+.toggleInfo {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.toggleLabel {
+    font-size: 15.5px;
+    font-weight: 600;
+    color: var(--c-text);
+}
+
+.toggleSub {
+    font-size: 13px;
+    color: var(--c-muted);
+    line-height: 1.4;
+}
+
+.toggle {
+    position: relative;
+    flex-shrink: 0;
+    width: 48px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-pill);
+    background: var(--c-border);
+    cursor: pointer;
+    transition: background 0.25s ease;
+}
+
+.toggle:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(0, 168, 119, 0.2);
+}
+
+.toggleOn {
+    background: var(--c-brand);
+}
+
+.toggleThumb {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    transition: transform 0.25s ease;
+}
+
+.toggleOn .toggleThumb {
+    transform: translateX(20px);
 }
 
 /* Success Message */
@@ -165,7 +471,6 @@
 
 /* Save Button */
 .saveBtn {
-    margin-top: 32px;
     width: 100%;
     padding: 16px;
     background: var(--c-brand);
@@ -190,7 +495,7 @@
     cursor: not-allowed;
 }
 
-/* Responsive */
+/* ─── Responsive ─────────────────────────────────────────── */
 @media (max-width: 640px) {
     .page {
         padding: 60px 16px 80px;
@@ -200,7 +505,41 @@
         font-size: 34px;
     }
 
-    .form {
-        padding: 32px 24px;
+    .identity {
+        flex-direction: column;
+        text-align: center;
+        padding: 28px 22px;
+    }
+
+    .identityName,
+    .identityEmail {
+        white-space: normal;
+    }
+
+    .badges {
+        justify-content: center;
+    }
+
+    .card {
+        padding: 28px 22px 8px;
+    }
+
+    .grid {
+        grid-template-columns: 1fr;
+    }
+
+    .toggleRow {
+        padding: 16px;
+    }
+
+    .formGroup .phonePrefix {
+        flex-basis: 128px;
+        width: 128px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .saveBtn:hover:not(:disabled) {
+        transform: none;
     }
 }
